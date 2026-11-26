@@ -3,565 +3,752 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Siete Soles — Gastronomía</title>
-    <!-- Google Fonts -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700&family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
-    <!-- Font Awesome -->
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <title>Mundo Pas - ERP Gestión de Seguros</title>
     <link rel="stylesheet" href="styles.css">
+    <!-- Iconos -->
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <!-- Librería para leer archivos Excel (.xlsx / .xls) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 </head>
-<body class="calido-theme">
+<body>
 
-    <!-- Toast Notification Banner -->
-    <div id="toast-notification" class="toast-notification">
-        <i class="fa-solid fa-circle-check"></i>
-        <span id="toast-message">Cambios guardados con éxito</span>
+    <!-- PANTALLA DE LOGIN -->
+    <div id="login-screen" class="login-container">
+        <div class="login-box">
+            <div class="logo-area">
+                <i class="fa-solid fa-shield-halved"></i>
+                <h1>Mundo Pas</h1>
+                <p>Gestión Integral de Productores de Seguros</p>
+            </div>
+            <form id="login-form">
+                <div class="input-group">
+                    <label for="username">Usuario</label>
+                    <input type="text" id="username" required placeholder="Ingrese usuario">
+                </div>
+                <div class="input-group">
+                    <label for="password">Contraseña</label>
+                    <input type="password" id="password" required placeholder="Ingrese contraseña">
+                </div>
+                <p id="login-error" class="error-msg"></p>
+                <button type="submit" class="btn-primary full-width">Ingresar al Sistema</button>
+            </form>
+            <footer class="login-footer">
+                <a href="https://agenciapororo.github.io/pororo/" target="_blank" rel="noopener noreferrer">Creado por Pororó</a>
+            </footer>
+        </div>
     </div>
 
-    <!-- Header Sobrio y Cálido -->
-    <header class="header">
-        <div class="header-container">
-            <!-- Botón de Configuración -->
-            <button class="config-btn" onclick="openConfigModal()" aria-label="Configuración Admin">
-                <i class="fa-solid fa-gear"></i>
-            </button>
+    <!-- APLICACIÓN PRINCIPAL (ERP) -->
+    <div id="app-container" class="app-wrapper hidden">
+        <!-- Barra Superior -->
+        <header class="topbar">
+            <div class="brand">
+                <i class="fa-solid fa-shield-halved"></i>
+                <span>Mundo Pas <strong>ERP</strong></span>
+            </div>
+            <nav class="nav-tabs">
+                <button type="button" class="nav-tab active" data-tab="polizas" onclick="switchMainTab('polizas')">
+                    <i class="fa-solid fa-file-shield"></i> Pólizas
+                </button>
+                <button type="button" class="nav-tab" data-tab="clientes" onclick="switchMainTab('clientes')">
+                    <i class="fa-solid fa-users"></i> Clientes <span id="clientes-incomplete-badge" class="nav-badge nav-badge-warn hidden">0</span>
+                </button>
+                <button type="button" class="nav-tab" data-tab="companias" onclick="switchMainTab('companias')">
+                    <i class="fa-solid fa-building"></i> Compañías
+                </button>
+                <button type="button" class="nav-tab" data-tab="siniestros" onclick="switchMainTab('siniestros')">
+                    <i class="fa-solid fa-car-burst"></i> Siniestros <span id="siniestros-open-badge" class="nav-badge hidden">0</span>
+                </button>
+            </nav>
+            <div class="user-info">
+                <span><i class="fa-solid fa-user-tie"></i> Usuario: <strong id="current-user">pasprueba</strong></span>
+                <button id="btn-logout" class="btn-outline btn-sm"><i class="fa-solid fa-right-from-bracket"></i> Salir</button>
+            </div>
+        </header>
 
-            <div class="header-main">
-                <div class="logo-wrapper">
-                    <img src="https://blogger.googleusercontent.com/img/b/R29vZ2xl/AVvXsEhCI0k8qVvNK-LH5XWgxxASMrcPr-gXQQJNfEh-_yuCIHE9BrToQys5aaiaLZwYqfyBTTq7ybJUNjPDfzbei2nHGaTBTxVUmQjZuERsrUNNKGPzCRF8rsHqUvegFHiaiLxax0OD51OtzNmhCKZKgQrDgtDtxYqPIJdBFYt_1T9Y1DOcVz_KKl130rdRvPMX/s1600/siete.jpg" alt="Logo Siete Soles" class="header-logo">
+        <main class="main-content">
+            <!-- Panel de Aviso: Clientes con datos faltantes -->
+            <section id="incomplete-clients-panel" class="alerts-section alert-info-box hidden">
+                <div class="alert-banner-row">
+                    <div>
+                        <h3><i class="fa-solid fa-user-pen"></i> Clientes con datos faltantes (<span id="incomplete-count">0</span>)</h3>
+                        <p>Hay clientes importados o cargados a los que les falta <strong>domicilio, teléfono o correo electrónico</strong>.</p>
+                    </div>
+                    <button class="btn-warning btn-sm" onclick="switchMainTab('clientes'); setClientIncompleteFilter(true);">
+                        <i class="fa-solid fa-list-check"></i> Revisar y Completar
+                    </button>
                 </div>
-                <h1 class="brand-name">SIETE SOLES</h1>
-                <p class="sub-title">Café • Restó • Bar</p>
-                <p class="slogan">Cocina casera & menú diario</p>
-            </div>
+            </section>
 
-            <div class="local-info">
-                <p class="address-text"><i class="fa-solid fa-location-dot"></i> Ov. Lagos 2185 — Terminal Local 7</p>
-                <div class="contact-links">
-                    <a href="tel:428948" class="contact-btn" title="Llamar al local">
-                        <i class="fa-solid fa-phone"></i>
-                    </a>
-                    <a href="https://wa.me/543464527827" target="_blank" class="contact-btn" title="WhatsApp">
-                        <i class="fa-brands fa-whatsapp"></i>
-                    </a>
-                    <a href="https://www.instagram.com/barterminalsietesoles" target="_blank" class="contact-btn" title="Instagram">
-                        <i class="fa-brands fa-instagram"></i>
-                    </a>
+            <!-- Panel de Avisos de Cobranza (Efectivo - Vence hoy / programados) -->
+            <section id="cobranza-alerts-panel" class="alerts-section alert-cobranza-box hidden">
+                <div class="alert-banner-row" style="margin-bottom:0.65rem;">
+                    <h3 style="margin-bottom:0; color:#047857;"><i class="fa-solid fa-money-bill-transfer"></i> Avisos de Cobranza — Pólizas en Efectivo</h3>
+                    <button type="button" class="btn-secondary btn-sm" onclick="goToCobranzaEfectivo()">
+                        <i class="fa-solid fa-filter"></i> Filtrar efectivo en Pólizas
+                    </button>
+                </div>
+                <div id="cobranza-alerts-list" class="alerts-grid"></div>
+            </section>
+
+            <!-- Panel de Avisos de Siniestros Programados -->
+            <section id="siniestros-alerts-panel" class="alerts-section alert-siniestro-box hidden">
+                <h3><i class="fa-solid fa-clipboard-list"></i> Recordatorios y Seguimiento de Siniestros</h3>
+                <div id="siniestros-alerts-list" class="alerts-grid"></div>
+            </section>
+
+            <!-- Panel de Alertas de Renovación (15 días antes) -->
+            <section id="alerts-panel" class="alerts-section hidden">
+                <h3><i class="fa-solid fa-bell"></i> Avisos de Renovación (Próximos 15 días - No Automáticas)</h3>
+                <div id="alerts-list" class="alerts-grid"></div>
+            </section>
+
+            <!-- ========================================== -->
+            <!-- VISTA 1: PÓLIZAS -->
+            <!-- ========================================== -->
+            <div id="view-polizas">
+                <!-- Barra de Acciones Principales -->
+                <div class="actions-header">
+                    <h2>Mis Pólizas</h2>
+                    <div class="action-buttons">
+                        <button class="btn-outline-dark btn-sm" onclick="switchMainTab('companias')">
+                            <i class="fa-solid fa-building"></i> Compañías
+                        </button>
+                        <button class="btn-excel btn-sm" onclick="openModal('modal-masiva')">
+                            <i class="fa-solid fa-file-excel"></i> Carga Masiva (Excel)
+                        </button>
+                        <button class="btn-secondary btn-sm" onclick="openClienteModal()">
+                            <i class="fa-solid fa-user-plus"></i> Cargar Cliente
+                        </button>
+                        <button class="btn-primary btn-sm" onclick="openPolizaModal()">
+                            <i class="fa-solid fa-file-circle-plus"></i> Cargar Póliza
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Buscador y Filtros por Compañía -->
+                <div class="filters-bar">
+                    <div class="search-box">
+                        <i class="fa-solid fa-magnifying-glass"></i>
+                        <input type="text" id="search-input" placeholder="Buscar por N° póliza, patente, DNI, apellido o nota...">
+                    </div>
+
+                    <div id="company-filters" class="company-filters"></div>
+                </div>
+
+                <!-- Filtros Especiales de Vigencia, Pago, Estado y Orden -->
+                <div class="filters-bar secondary-filters">
+                    <div class="quick-filters">
+                        <button type="button" class="chip-btn active" data-quick="TODAS" onclick="setQuickFilter('TODAS', this)">Todas</button>
+                        <button type="button" class="chip-btn" data-quick="VIGENTES" onclick="setQuickFilter('VIGENTES', this)">
+                            <i class="fa-solid fa-check-circle"></i> Vigentes
+                        </button>
+                        <button type="button" class="chip-btn" data-quick="PROXIMAS" onclick="setQuickFilter('PROXIMAS', this)">
+                            <i class="fa-solid fa-hourglass-half"></i> Próximas a vencer (30d)
+                        </button>
+                        <button type="button" class="chip-btn" data-quick="EFECTIVO" onclick="setQuickFilter('EFECTIVO', this)">
+                            <i class="fa-solid fa-money-bill-wave"></i> Cobranza Efectivo
+                        </button>
+                        <button type="button" class="chip-btn" data-quick="VENCE_HOY_EFECTIVO" onclick="setQuickFilter('VENCE_HOY_EFECTIVO', this)">
+                            <i class="fa-solid fa-bell"></i> Aviso Cobranza Hoy
+                        </button>
+                        <button type="button" class="chip-btn" data-quick="ANULADAS" onclick="setQuickFilter('ANULADAS', this)">
+                            <i class="fa-solid fa-ban"></i> Anuladas
+                        </button>
+                    </div>
+                    <div class="sort-control">
+                        <label for="sort-polizas"><i class="fa-solid fa-arrow-down-a-z"></i> Orden:</label>
+                        <select id="sort-polizas" onchange="renderPolizas()">
+                            <option value="DEFAULT">Predeterminado</option>
+                            <option value="ALFABETICO_ASC">Alfabético (A → Z por cliente)</option>
+                            <option value="ALFABETICO_DESC">Alfabético (Z → A por cliente)</option>
+                            <option value="VENCIMIENTO_ASC">Fin de vigencia (Más próximo primero)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Barra de Selección Múltiple de Pólizas -->
+                <div id="polizas-bulk-bar" class="bulk-bar hidden">
+                    <span><strong id="polizas-selected-count">0</strong> póliza(s) seleccionada(s)</span>
+                    <button type="button" class="btn-danger btn-sm" onclick="eliminarPolizasSeleccionadas()">
+                        <i class="fa-solid fa-trash"></i> Eliminar seleccionadas
+                    </button>
+                </div>
+
+                <!-- Tabla de Pólizas -->
+                <div class="table-responsive">
+                    <table class="policies-table">
+                        <thead>
+                            <tr>
+                                <th class="col-check">
+                                    <input type="checkbox" id="select-all-polizas" onchange="toggleSelectAllPolizas(this.checked)" title="Seleccionar todas las visibles">
+                                </th>
+                                <th>Compañía</th>
+                                <th>N° Póliza</th>
+                                <th>Cliente (DNI/CUIT)</th>
+                                <th>Riesgo Asegurado</th>
+                                <th>Vigencia</th>
+                                <th>Forma de Pago</th>
+                                <th>Estado / Aviso</th>
+                                <th>Acciones</th>
+                            </tr>
+                        </thead>
+                        <tbody id="policies-tbody"></tbody>
+                    </table>
                 </div>
             </div>
-        </div>
-    </header>
 
-    <!-- Banner Menú Diario -->
-    <section class="menu-diario-banner">
-        <div class="banner-content">
-            <span>¿Buscás el Menú del Día?</span>
-            <button onclick="openMenuDiarioModal()" class="btn-consulta">
-                Ver Opciones del Día
-            </button>
-        </div>
-    </section>
+            <!-- ========================================== -->
+            <!-- VISTA 2: LISTADO TOTAL DE CLIENTES -->
+            <!-- ========================================== -->
+            <div id="view-clientes" class="hidden">
+                <div class="actions-header">
+                    <h2>Listado Total de Clientes</h2>
+                    <div class="action-buttons">
+                        <button class="btn-secondary btn-sm" onclick="openClienteModal()">
+                            <i class="fa-solid fa-user-plus"></i> Nuevo Cliente
+                        </button>
+                        <button class="btn-primary btn-sm" onclick="openPolizaModal()">
+                            <i class="fa-solid fa-file-circle-plus"></i> Cargar Póliza
+                        </button>
+                    </div>
+                </div>
 
-    <!-- Contenedor Principal -->
-    <div class="container menu-board">
-        <!-- Navegación por Categorías -->
-        <nav class="category-nav-wrapper">
-            <div class="category-pills" id="category-pills">
-                <!-- Generado dinámicamente -->
+                <div class="filters-bar">
+                    <div class="search-box">
+                        <i class="fa-solid fa-magnifying-glass"></i>
+                        <input type="text" id="search-clientes-page" placeholder="Filtrar por nombre, apellido o DNI/CUIT...">
+                    </div>
+                    <label class="checkbox-label" style="margin:0;">
+                        <input type="checkbox" id="filter-only-incomplete-page" onchange="renderClientesPage()">
+                        <span>Solo datos faltantes</span>
+                    </label>
+                </div>
+
+                <div class="bulk-bar-inline">
+                    <div class="bulk-actions-left">
+                        <button type="button" class="btn-outline-dark btn-sm" onclick="seleccionarClientesConFaltantes()">
+                            <i class="fa-solid fa-check-double"></i> Seleccionar con datos faltantes
+                        </button>
+                        <span id="clientes-selected-count" class="muted-text">0 seleccionado(s)</span>
+                    </div>
+                    <button type="button" class="btn-danger btn-sm" onclick="eliminarClientesSeleccionados()">
+                        <i class="fa-solid fa-trash"></i> Eliminar seleccionados
+                    </button>
+                </div>
+
+                <div class="table-responsive">
+                    <table class="policies-table">
+                        <thead>
+                            <tr>
+                                <th class="col-check">
+                                    <input type="checkbox" id="select-all-clientes-page" onchange="toggleSelectAllClientesPage(this.checked)">
+                                </th>
+                                <th>Cliente</th>
+                                <th>DNI / CUIT</th>
+                                <th>Contacto / Domicilio</th>
+                                <th>Pólizas Vigentes por Compañía</th>
+                                <th>Acciones</th>
+                            </tr>
+                        </thead>
+                        <tbody id="clientes-page-tbody"></tbody>
+                    </table>
+                </div>
             </div>
-        </nav>
 
-        <!-- Catálogo de Productos -->
-        <main class="menu-grid" id="menu-container">
-            <!-- Cargado dinámicamente por JS -->
+            <!-- ========================================== -->
+            <!-- VISTA 3: COMPAÑÍAS (ESTADÍSTICAS, CÓDIGO PAS, MATERIAL Y RANKING) -->
+            <!-- ========================================== -->
+            <div id="view-companias" class="hidden">
+                <div class="actions-header">
+                    <h2>Compañías Aseguradoras</h2>
+                    <div class="action-buttons">
+                        <button class="btn-excel btn-sm" onclick="openModal('modal-masiva')">
+                            <i class="fa-solid fa-file-excel"></i> Importar Cartera
+                        </button>
+                    </div>
+                </div>
+
+                <form id="form-nueva-compania" class="filters-bar inline-form">
+                    <input type="text" id="nueva-compania-nombre" required placeholder="Nombre de la nueva compañía aseguradora...">
+                    <input type="text" id="nueva-compania-codigo" placeholder="Código de PAS (opcional)" style="max-width:210px;">
+                    <button type="submit" class="btn-primary btn-sm"><i class="fa-solid fa-plus"></i> Agregar Compañía</button>
+                </form>
+
+                <div class="companias-workspace">
+                    <div class="companias-sidebar">
+                        <h3 class="section-subtitle">Seleccioná una compañía</h3>
+                        <div id="companias-cards-list" class="companias-cards-list"></div>
+                    </div>
+                    <div id="compania-detail-panel" class="compania-detail-panel">
+                        <p class="muted-text">Seleccioná una compañía para ver su estadística de pólizas vigentes y anuladas en los últimos 30 días, código de PAS, material y notas rankeadas.</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ========================================== -->
+            <!-- VISTA 4: SINIESTROS -->
+            <!-- ========================================== -->
+            <div id="view-siniestros" class="hidden">
+                <div class="actions-header">
+                    <h2>Gestión de Siniestros</h2>
+                    <div class="action-buttons">
+                        <button class="btn-primary btn-sm" onclick="openSiniestroModal()">
+                            <i class="fa-solid fa-plus"></i> Nuevo Siniestro
+                        </button>
+                    </div>
+                </div>
+
+                <div class="filters-bar">
+                    <div class="search-box">
+                        <i class="fa-solid fa-magnifying-glass"></i>
+                        <input type="text" id="search-siniestros" placeholder="Buscar por N° siniestro, N° póliza, cliente, aviso o detalle...">
+                    </div>
+
+                    <div class="quick-filters">
+                        <button type="button" class="chip-btn active" data-siniestro-status="TODOS" onclick="setSiniestroStatusFilter('TODOS', this)">Todos</button>
+                        <button type="button" class="chip-btn" data-siniestro-status="EN_CURSO" onclick="setSiniestroStatusFilter('EN_CURSO', this)">En curso</button>
+                        <button type="button" class="chip-btn" data-siniestro-status="RESUELTO" onclick="setSiniestroStatusFilter('RESUELTO', this)">Cerrado resuelto</button>
+                        <button type="button" class="chip-btn" data-siniestro-status="RECHAZADO" onclick="setSiniestroStatusFilter('RECHAZADO', this)">Cerrado rechazado</button>
+                    </div>
+
+                    <div class="sort-control">
+                        <label for="filter-siniestro-compania"><i class="fa-solid fa-building"></i> Compañía:</label>
+                        <select id="filter-siniestro-compania" onchange="renderSiniestros()">
+                            <option value="TODAS">Todas las compañías</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="table-responsive">
+                    <table class="policies-table">
+                        <thead>
+                            <tr>
+                                <th>N° Siniestro</th>
+                                <th>Fecha</th>
+                                <th>Cliente</th>
+                                <th>Compañía / Póliza</th>
+                                <th>Detalle y Aviso Programado</th>
+                                <th>Estado</th>
+                                <th>Acciones</th>
+                            </tr>
+                        </thead>
+                        <tbody id="siniestros-tbody"></tbody>
+                    </table>
+                </div>
+            </div>
         </main>
+
+        <footer class="app-footer">
+            <a href="https://agenciapororo.github.io/pororo/" target="_blank" rel="noopener noreferrer">Creado por Pororó</a>
+        </footer>
     </div>
 
-    <!-- Footer -->
-    <footer class="footer">
-        <p>Creado por <a href="https://agenciapororo.github.io/pororo/" target="_blank" rel="noopener">Pororó</a> 🍿 - 2026</p>
-    </footer>
-
-    <!-- Botón Flotante de Carrito con Ícono Gastronómico -->
-    <button class="floating-cart-btn" id="floating-cart-btn" onclick="toggleCart()" aria-label="Ver Pedido">
-        <i class="fa-solid fa-utensils"></i>
-        <span class="cart-badge" id="cart-count">0</span>
-    </button>
-
-    <!-- Modal Autenticación Configuración -->
-    <div class="custom-modal" id="config-auth-modal">
-        <div class="custom-modal-box">
-            <h3>Acceso Administrativo</h3>
-            <p>Ingresá la contraseña</p>
-            <div class="form-group password-wrapper">
-                <input type="password" id="admin-pass-input" placeholder="Contraseña">
-                <button type="button" class="toggle-pass-btn" onclick="togglePasswordVisibility()" aria-label="Ver u ocultar contraseña">
-                    <i class="fa-solid fa-eye" id="pass-eye-icon"></i>
-                </button>
+    <!-- MODAL: CARGA MASIVA EXCEL -->
+    <div id="modal-masiva" class="modal hidden">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3><i class="fa-solid fa-file-excel" style="color:#15803d;"></i> Carga Masiva de Pólizas desde Excel</h3>
+                <span class="close-btn" onclick="closeModal('modal-masiva')">×</span>
             </div>
-            <div class="modal-actions">
-                <button class="btn-secondary" onclick="closeConfigAuthModal()">Cancelar</button>
-                <button class="btn-primary" onclick="verifyAdminPass()">Ingresar</button>
-            </div>
-        </div>
-    </div>
-
-    <!-- Modal Selector de Módulos Administrativos -->
-    <div class="custom-modal" id="admin-menu-selector-modal">
-        <div class="custom-modal-box">
-            <h3>Panel de Configuración</h3>
-            <p>Seleccioná la sección a gestionar:</p>
-            <div class="modal-actions-vertical" style="margin-bottom: 12px;">
-                <button class="btn-primary-option" onclick="openAdminProductsPanel()">
-                    <i class="fa-solid fa-boxes-stacked"></i>  Catálogo de Productos
-                </button>
-                <button class="btn-primary-option" onclick="openAdminEnsaladasPanel()">
-                    <i class="fa-solid fa-carrot"></i>  Editar Ensaladas
-                </button>
-                <button class="btn-primary-option" onclick="openAdminMenuDiarioPanel()">
-                    <i class="fa-solid fa-utensils"></i>    Editar Menú del Día
-                </button>
-                <button class="btn-primary-option" onclick="openAdminOtrosPanel()">
-                    <i class="fa-solid fa-sliders"></i>  Datos (Envío y Bancarios)
-                </button>
-            </div>
-            <button class="btn-secondary" onclick="closeAdminSelectorModal()">Cerrar</button>
-        </div>
-    </div>
-
-    <!-- Modal Panel "Editar Ensaladas" -->
-    <div class="custom-modal" id="admin-ensaladas-modal">
-        <div class="custom-modal-box">
-            <div class="admin-header">
-                <h3> Precios de Ensaladas</h3>
-                <button class="close-btn" onclick="cancelAdminEnsaladasModal()">×</button>
-            </div>
-            
-            <div style="margin-top: 10px; text-align: left;">
-                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
-                    <div class="form-group">
-                        <label style="font-size: 0.75rem;">Ensalada Chica ($):</label>
-                        <input type="number" id="admin-ens-chica" placeholder="Ej: 4000" oninput="markEnsaladasChanged()">
-                    </div>
-                    <div class="form-group">
-                        <label style="font-size: 0.75rem;">Ensalada Grande ($):</label>
-                        <input type="number" id="admin-ens-grande" placeholder="Ej: 4900" oninput="markEnsaladasChanged()">
-                    </div>
-                    <div class="form-group">
-                        <label style="font-size: 0.75rem;">Especial Chica ($):</label>
-                        <input type="number" id="admin-ens-esp-chica" placeholder="Ej: 5000" oninput="markEnsaladasChanged()">
-                    </div>
-                    <div class="form-group">
-                        <label style="font-size: 0.75rem;">Especial Grande ($):</label>
-                        <input type="number" id="admin-ens-esp-grande" placeholder="Ej: 6500" oninput="markEnsaladasChanged()">
-                    </div>
+            <form id="form-masiva">
+                <div class="input-group">
+                    <label>Compañía Aseguradora del archivo *</label>
+                    <select id="masiva-compania" required></select>
                 </div>
-            </div>
-
-            <div class="modal-actions" style="margin-top: 15px;">
-                <button class="btn-secondary" onclick="cancelAdminEnsaladasModal()">Cancelar</button>
-                <button class="btn-primary" onclick="saveAdminEnsaladas()"><i class="fa-solid fa-floppy-disk"></i> Guardar y salir</button>
-            </div>
-        </div>
-    </div>
-
-    <!-- Modal Panel "Datos" (Costo Delivery + CBU + Alias) -->
-    <div class="custom-modal" id="admin-otros-modal">
-        <div class="custom-modal-box">
-            <div class="admin-header">
-                <h3> Datos y Configuración General</h3>
-                <button class="close-btn" onclick="cancelAdminOtrosModal()">×</button>
-            </div>
-            
-            <div class="form-group" style="margin-top: 10px;">
-                <label>Costo del Delivery ($):</label>
-                <input type="number" id="admin-delivery-cost" placeholder="Ej: 1500" oninput="markOtrosChanged()">
-            </div>
-            <div class="form-group">
-                <label>CBU Bancario:</label>
-                <input type="text" id="admin-bank-cbu" placeholder="Ej: 0070108830004157511274" oninput="markOtrosChanged()">
-            </div>
-            <div class="form-group">
-                <label>Alias Bancario:</label>
-                <input type="text" id="admin-bank-alias" placeholder="Ej: sietesolesraul" oninput="markOtrosChanged()">
-            </div>
-
-            <div class="modal-actions" style="margin-top: 15px;">
-                <button class="btn-secondary" onclick="cancelAdminOtrosModal()">Cancelar</button>
-                <button class="btn-primary" onclick="saveAdminOtros()"><i class="fa-solid fa-floppy-disk"></i> Guardar y salir</button>
-            </div>
-        </div>
-    </div>
-
-    <!-- Modal Panel Edición Menú del Día con Precios -->
-    <div class="custom-modal" id="admin-menu-diario-modal">
-        <div class="custom-modal-box">
-            <div class="admin-header">
-                <h3>Editar Menú del Día</h3>
-                <button class="close-btn" onclick="cancelAdminMenuDiarioModal()">×</button>
-            </div>
-            
-            <div class="menu-diario-admin-item">
-                <div class="form-group">
-                    <label>Opción 1:</label>
-                    <input type="text" id="admin-menu-opt1" placeholder="Ej: Milanesa con puré" oninput="markMenuDiarioChanged()">
-                </div>
-                <div class="form-group price-field">
-                    <label>Precio ($):</label>
-                    <input type="number" id="admin-menu-price1" placeholder="Ej: 4500" oninput="markMenuDiarioChanged()">
-                </div>
-            </div>
-
-            <div class="menu-diario-admin-item">
-                <div class="form-group">
-                    <label>Opción 2:</label>
-                    <input type="text" id="admin-menu-opt2" placeholder="Ej: Pastel de papa" oninput="markMenuDiarioChanged()">
-                </div>
-                <div class="form-group price-field">
-                    <label>Precio ($):</label>
-                    <input type="number" id="admin-menu-price2" placeholder="Ej: 4500" oninput="markMenuDiarioChanged()">
-                </div>
-            </div>
-
-            <div class="menu-diario-admin-item">
-                <div class="form-group">
-                    <label>Menú vegetariano:</label>
-                    <input type="text" id="admin-menu-optveg" placeholder="Ej: Tarta de verdura con ensalada" oninput="markMenuDiarioChanged()">
-                </div>
-                <div class="form-group price-field">
-                    <label>Precio ($):</label>
-                    <input type="number" id="admin-menu-priceveg" placeholder="Ej: 4200" oninput="markMenuDiarioChanged()">
-                </div>
-            </div>
-
-            <div class="modal-actions" style="margin-top: 15px;">
-                <button class="btn-secondary" onclick="cancelAdminMenuDiarioModal()">Cancelar</button>
-                <button class="btn-primary" onclick="saveAdminMenuDiario()"><i class="fa-solid fa-floppy-disk"></i> Guardar y salir</button>
-            </div>
-        </div>
-    </div>
-
-    <!-- Modal Público: Consultar y Pedir Menú del Día -->
-    <div class="custom-modal" id="public-menu-diario-modal">
-        <div class="custom-modal-box menu-diario-modal-box">
-            <div class="admin-header">
-                <h3>Menú del Día</h3>
-                <button class="close-btn" onclick="closeMenuDiarioModal()">×</button>
-            </div>
-            
-            <p style="text-align: left; margin-bottom: 12px;">Elegí tu opción preferida:</p>
-
-            <div class="menu-diario-options-list" id="menu-diario-options-container">
-                <!-- Opciones dinámicas -->
-            </div>
-
-            <!-- Formulario de Checkout para el Menú del Día -->
-            <div class="cart-footer" style="padding: 12px 0 0 0; background: transparent; border-top: 1px solid var(--border-color); text-align: left; margin-top: 12px;">
-                
-                <div class="checkout-option">
-                    <label><strong>Tipo de Entrega:</strong></label>
-                    <div class="radio-group">
-                        <label class="radio-card"><input type="radio" name="md-delivery-type" value="retiro" checked onchange="updateMdCheckoutFields()"> Retiro en Local</label>
-                        <label class="radio-card"><input type="radio" name="md-delivery-type" value="delivery" onchange="updateMdCheckoutFields()"> Delivery (<span class="md-delivery-price-text">+$1.500</span>)</label>
-                    </div>
-                </div>
-
-                <div class="form-group" id="md-address-group" style="display: none;">
-                    <input type="text" id="md-client-address" placeholder="Dirección exacta (Calle, número, dpto)">
-                </div>
-
-                <div class="checkout-option">
-                    <label><strong>Método de Pago:</strong></label>
-                    <select id="md-payment-method" onchange="updateMdCheckoutFields()">
+                <div class="input-group">
+                    <label>Forma de Pago por defecto para estas pólizas</label>
+                    <select id="masiva-pago">
+                        <option value="A confirmar / Según cartera">A confirmar / Según cartera</option>
                         <option value="Efectivo">Efectivo</option>
-                        <option value="Transferencia">Transferencia Bancaria</option>
+                        <option value="Débito Automático (CBU)">Débito Automático (CBU)</option>
+                        <option value="Tarjeta de Crédito">Tarjeta de Crédito</option>
+                        <option value="Cupón / Pago Fácil / Rapipago">Cupón / Pago Fácil / Rapipago</option>
                     </select>
                 </div>
-
-                <div class="form-group" id="md-cash-change-group" style="display: none;">
-                    <input type="text" id="md-cash-amount" placeholder="¿Con cuánto vas a pagar? (ej: $10.000)">
+                <div class="input-group">
+                    <label>Seleccionar archivo Excel (.xlsx, .xls) *</label>
+                    <input type="file" id="masiva-file" accept=".xlsx, .xls" required>
                 </div>
-
-                <div id="md-transfer-info" class="transfer-info" style="display: none;">
-                    <p><small>Alias: <strong class="display-bank-alias">sietesolesraul</strong></small></p>
-                    <p><small>CBU: <span class="display-bank-cbu">0070108830004157511274</span></small></p>
-                    <p><small>Recordá enviar el comprobante por WhatsApp.</small></p>
+                <div class="bien-box" style="font-size: 0.82rem; color: #475569;">
+                    <p><strong>¿Qué hace la importación?</strong></p>
+                    <ul style="margin-left: 1.2rem; margin-top: 0.4rem; line-height: 1.5;">
+                        <li>Busca columnas de <strong>Nombre y Apellido</strong>, <strong>DNI</strong> y <strong>Domicilio</strong> para crear/actualizar clientes.</li>
+                        <li>Busca <strong>Nombre y Apellido</strong>, <strong>Número de Póliza</strong> y <strong>datos del riesgo</strong> para cargar cada póliza.</li>
+                        <li>Si faltan datos del cliente (domicilio, teléfono, mail), mostrará un aviso para completarlos.</li>
+                    </ul>
                 </div>
-
-                <div class="form-group">
-                    <input type="text" id="md-client-name" placeholder="Tu Nombre y Apellido">
+                <div class="modal-footer">
+                    <button type="button" class="btn-outline btn-sm" onclick="closeModal('modal-masiva')">Cancelar</button>
+                    <button type="submit" class="btn-excel btn-sm"><i class="fa-solid fa-upload"></i> Importar Cartera</button>
                 </div>
-                <div class="form-group">
-                    <textarea id="md-client-notes" placeholder="Notas adicionales (ej: sin aderezos, aclaraciones)" rows="2"></textarea>
-                </div>
-
-                <button class="btn-whatsapp" onclick="sendWhatsAppMenuDiarioOrder()">
-                    <i class="fa-brands fa-whatsapp"></i> Pedir Menú por WhatsApp
-                </button>
-            </div>
+            </form>
         </div>
     </div>
 
-    <!-- Modal Panel de Configuración de Precios / Catálogo -->
-    <div class="custom-modal" id="admin-panel-modal">
-        <div class="custom-modal-box admin-modal-box">
-            <div class="admin-header">
-                <h3>  Catálogo de Productos</h3>
-                <button class="close-btn" onclick="cancelAdminProductsModal()">×</button>
+    <!-- MODAL: CARGAR / EDITAR CLIENTE -->
+    <div id="modal-cliente" class="modal hidden">
+        <div class="modal-content modal-lg">
+            <div class="modal-header">
+                <h3 id="modal-cliente-title"><i class="fa-solid fa-user-plus"></i> Nuevo Cliente</h3>
+                <span class="close-btn" onclick="closeModal('modal-cliente')">×</span>
             </div>
-            
-            <div class="admin-top-controls">
-                <div class="search-box">
-                    <i class="fa-solid fa-magnifying-glass search-icon"></i>
-                    <input type="text" id="admin-search-input" placeholder="Buscar producto o categoría..." oninput="filterAdminProducts()">
-                </div>
-                <button class="btn-primary-option" onclick="openAddProductModal()"><i class="fa-solid fa-plus"></i> Agregar Producto</button>
-            </div>
-
-            <div class="admin-products-list" id="admin-products-list">
-                <!-- Lista editable dinámicamente -->
-            </div>
-
-            <div class="modal-actions" style="margin-top: 15px;">
-                <button class="btn-secondary" onclick="cancelAdminProductsModal()">Cancelar</button>
-                <button class="btn-primary" onclick="exitAdminProductsModal()"><i class="fa-solid fa-floppy-disk"></i> Guardar y salir</button>
-            </div>
-        </div>
-    </div>
-
-    <!-- Modal para Agregar Nuevo Producto -->
-    <div class="custom-modal" id="add-product-modal">
-        <div class="custom-modal-box">
-            <h3>Agregar Nuevo Producto</h3>
-            <div class="form-group">
-                <label>Categoría:</label>
-                <select id="new-prod-category" onchange="toggleCategoryPriceFields()">
-                    <option value="pizzas">Pizzas</option>
-                    <option value="empanadas">Empanadas</option>
-                    <option value="tartas">Tartas</option>
-                    <option value="sandwichs">Sándwiches Clásicos</option>
-                    <option value="sandwichs-esp">Sándwiches Especiales</option>
-                    <option value="gratinados">Gratinados</option>
-                    <option value="milanesas">Milanesas</option>
-                    <option value="pastas">Pastas Caseras</option>
-                    <option value="lomo">Platos de Lomo</option>
-                    <option value="pollo">Platos de Pollo</option>
-                    <option value="papas">Papas</option>
-                    <option value="tortillas">Tortillas</option>
-                    <option value="omelette">Omelette</option>
-                    <option value="ensaladas">Ensaladas</option>
-                    <option value="bebidas">Bebidas & Postres</option>
-                </select>
-            </div>
-            <div class="form-group">
-                <label>Detalle / Gusto / Nombre:</label>
-                <input type="text" id="new-prod-name" placeholder="Ej: Pizza de Pollo, Ensalada Especial Grande, etc.">
-            </div>
-
-            <!-- Tipo de Agrupación para Bebidas y Postres -->
-            <div class="form-group" id="bebida-subtipo-group" style="display: none;">
-                <label>Tipo de Ítem:</label>
-                <select id="new-prod-subtipo">
-                    <option value="bebida">Bebida</option>
-                    <option value="postre">Postre</option>
-                </select>
-            </div>
-            
-            <!-- Precio Estándar -->
-            <div class="form-group" id="standard-price-group">
-                <label>Precio ($):</label>
-                <input type="number" id="new-prod-price" placeholder="Precio">
-            </div>
-
-            <!-- Campos específicos para Pizzas -->
-            <div id="pizza-prices-group" style="display: none;">
-                <div class="form-group">
-                    <label>Precio 1/2 Pizza ($):</label>
-                    <input type="number" id="new-prod-price-half" placeholder="Precio 1/2 Pizza">
-                </div>
-                <div class="form-group">
-                    <label>Precio Pizza Entera ($):</label>
-                    <input type="number" id="new-prod-price-full" placeholder="Precio Pizza Entera">
-                </div>
-            </div>
-
-            <!-- Campos específicos para Milanesas -->
-            <div id="milanesa-prices-group" style="display: none;">
-                <div class="form-group">
-                    <label>Precio Pollo ($):</label>
-                    <input type="number" id="new-prod-price-mila-pollo" placeholder="Precio Milanesa de Pollo">
-                </div>
-                <div class="form-group">
-                    <label>Precio Carne / Ternera ($):</label>
-                    <input type="number" id="new-prod-price-mila-ternera" placeholder="Precio Milanesa de Carne">
-                </div>
-            </div>
-
-            <!-- Campos específicos para Empanadas -->
-            <div id="empanada-prices-group" style="display: none;">
-                <div class="form-group">
-                    <label>Precio por 1 Unidad ($):</label>
-                    <input type="number" id="new-prod-price-emp-unit" placeholder="Precio 1 Unidad">
-                </div>
-                <div class="form-group">
-                    <label>Precio por Docena ($):</label>
-                    <input type="number" id="new-prod-price-emp-dozen" placeholder="Precio Docena">
-                </div>
-            </div>
-
-            <!-- Campos específicos para Tartas -->
-            <div id="tarta-prices-group" style="display: none;">
-                <div class="form-group">
-                    <label>Precio 1 Porción ($):</label>
-                    <input type="number" id="new-prod-price-tarta-p1" placeholder="Precio 1 Porción">
-                </div>
-                <div class="form-group">
-                    <label>Precio 2 Porciones ($):</label>
-                    <input type="number" id="new-prod-price-tarta-p2" placeholder="Precio 2 Porciones">
-                </div>
-            </div>
-
-            <div class="modal-actions">
-                <button class="btn-secondary" onclick="closeAddProductModal()">Cancelar</button>
-                <button class="btn-primary" onclick="saveNewProduct()">Guardar Producto</button>
-            </div>
-        </div>
-    </div>
-
-    <!-- Modal Confirmar Salir sin Guardar -->
-    <div class="custom-modal" id="confirm-unsaved-modal">
-        <div class="custom-modal-box">
-            <h3>¿Salir sin guardar?</h3>
-            <p>Hay cambios no guardados en el formulario. ¿Qué querés hacer?</p>
-            <div class="modal-actions-vertical">
-                <button class="btn-unsaved-option btn-unsaved-save" onclick="confirmSaveAndExit()"><i class="fa-solid fa-floppy-disk"></i> Guardar y Salir</button>
-                <button class="btn-unsaved-option btn-unsaved-discard" onclick="confirmExitWithoutSave()">Salir sin guardar</button>
-                <button class="btn-unsaved-option btn-unsaved-cancel" onclick="closeUnsavedModal()">Seguir editando</button>
-            </div>
-        </div>
-    </div>
-
-    <!-- Modal Confirmar Eliminación de Producto -->
-    <div class="custom-modal" id="confirm-delete-modal">
-        <div class="custom-modal-box">
-            <h3 style="color: #c0392b;">¿Eliminar producto?</h3>
-            <p id="delete-modal-text">¿Estás seguro de que querés eliminar este producto? Esta acción no se puede deshacer.</p>
-            <div class="modal-actions">
-                <button class="btn-secondary" onclick="closeDeleteModal()">Cancelar</button>
-                <button class="btn-primary" style="background: #c0392b; color: #fff;" onclick="executeProductDeletion()">Eliminar</button>
-            </div>
-        </div>
-    </div>
-
-    <!-- Modal para Selección Tostado vs Carlito -->
-    <div class="custom-modal" id="tostado-carlito-modal">
-        <div class="custom-modal-box modal-sm">
-            <h3>Seleccionar Opción</h3>
-            <div class="modal-actions-vertical">
-                <button class="btn-primary-option" onclick="confirmTostadoCarlitoChoice('Tostado')">Tostado</button>
-                <button class="btn-primary-option" onclick="confirmTostadoCarlitoChoice('Carlito')">Carlito</button>
-                <button class="btn-secondary" onclick="closeTostadoCarlitoModal()">Cancelar</button>
-            </div>
-        </div>
-    </div>
-
-    <!-- Modal de Confirmación Ensaladas Incompletas -->
-    <div class="custom-modal" id="salad-confirm-modal">
-        <div class="custom-modal-box">
-            <h3>Ingredientes Incompletos</h3>
-            <p id="salad-modal-text"></p>
-            <div class="modal-actions">
-                <button class="btn-secondary" onclick="closeSaladModal()">Volver y agregar más</button>
-                <button class="btn-primary" id="btn-force-salad">Agregar así</button>
-            </div>
-        </div>
-    </div>
-
-    <!-- Modal del Carrito -->
-    <div class="cart-modal" id="cart-modal">
-        <div class="cart-backdrop" onclick="toggleCart()"></div>
-        <div class="cart-content">
-            <div class="cart-header">
-                <h2>Tu Pedido</h2>
-                <button class="close-btn" onclick="toggleCart()">×</button>
-            </div>
-            
-            <div class="cart-body" id="cart-items">
-                <!-- Ítems cargados por JS -->
-            </div>
-
-            <div class="cart-footer">
-                <!-- Tipo de Envío -->
-                <div class="checkout-option">
-                    <label><strong>Tipo de Entrega:</strong></label>
-                    <div class="radio-group">
-                        <label class="radio-card"><input type="radio" name="delivery-type" value="retiro" checked onchange="updateCartTotal()"> Retiro en Local</label>
-                        <label class="radio-card"><input type="radio" name="delivery-type" value="delivery" onchange="updateCartTotal()"> Delivery (<span class="cart-delivery-price-text">+$1.500</span>)</label>
+            <form id="form-cliente">
+                <input type="hidden" id="cli-id">
+                <div class="form-grid">
+                    <div class="input-group">
+                        <label>Nombre y Apellido / Razón Social *</label>
+                        <input type="text" id="cli-nombre" required placeholder="Ej: Juan Pérez">
+                    </div>
+                    <div class="input-group">
+                        <label>DNI / CUIT *</label>
+                        <input type="text" id="cli-dni" required placeholder="Ej: 30123456">
+                    </div>
+                    <div class="input-group">
+                        <label>Domicilio</label>
+                        <input type="text" id="cli-domicilio" placeholder="Calle, Número, Localidad">
+                    </div>
+                    <div class="input-group">
+                        <label>Teléfono</label>
+                        <input type="tel" id="cli-telefono" placeholder="Ej: 3464 123456">
+                    </div>
+                    <div class="input-group full-col">
+                        <label>Correo Electrónico</label>
+                        <input type="email" id="cli-mail" placeholder="cliente@email.com">
+                    </div>
+                    <div class="input-group full-col">
+                        <label>Nota / Recordatorio del cliente</label>
+                        <input type="text" id="cli-nota" placeholder="Ej: Llamar para ofrecerle nueva póliza / Mandar cupón todos los meses">
                     </div>
                 </div>
 
-                <!-- Campo de Dirección -->
-                <div class="form-group" id="address-group" style="display: none;">
-                    <input type="text" id="client-address" placeholder="Dirección exacta (Calle, número, dpto)">
+                <!-- Pólizas vigentes del cliente al editar -->
+                <div id="cliente-polizas-section" class="bien-box hidden">
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.6rem; gap:0.5rem; flex-wrap:wrap;">
+                        <h4 style="margin:0;">Pólizas del Cliente por Compañía</h4>
+                        <button type="button" class="btn-primary btn-xs" id="btn-nueva-poliza-cliente">
+                            <i class="fa-solid fa-plus"></i> Nueva Póliza
+                        </button>
+                    </div>
+                    <div id="cliente-polizas-list"></div>
                 </div>
 
-                <!-- Método de Pago -->
-                <div class="checkout-option">
-                    <label><strong>Método de Pago:</strong></label>
-                    <select id="payment-method" onchange="togglePaymentInfo()">
-                        <option value="Efectivo">Efectivo</option>
-                        <option value="Transferencia">Transferencia Bancaria</option>
+                <div class="modal-footer">
+                    <button type="button" class="btn-outline btn-sm" onclick="closeModal('modal-cliente')">Cancelar</button>
+                    <button type="submit" class="btn-primary btn-sm">Guardar Cliente</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL: CARGAR / EDITAR PÓLIZA -->
+    <div id="modal-poliza" class="modal hidden">
+        <div class="modal-content modal-lg">
+            <div class="modal-header">
+                <h3 id="modal-poliza-title"><i class="fa-solid fa-file-shield"></i> Cargar Nueva Póliza</h3>
+                <span class="close-btn" onclick="closeModal('modal-poliza')">×</span>
+            </div>
+            <form id="form-poliza">
+                <input type="hidden" id="pol-id">
+                <div class="form-grid">
+                    <!-- Buscador y Selección de Cliente -->
+                    <div class="input-group">
+                        <label>Buscar y seleccionar Cliente *</label>
+                        <input type="text" id="pol-cliente-search" placeholder="Escriba nombre, apellido o DNI..." autocomplete="off" oninput="filterPolizaClienteOptions()">
+                        <select id="pol-cliente" size="4" class="client-picker-select" required onchange="syncClienteSearchFromSelect()">
+                            <option value="">Seleccione un cliente...</option>
+                        </select>
+                    </div>
+                    <div class="input-group">
+                        <label>Compañía Aseguradora *</label>
+                        <select id="pol-compania" required></select>
+                        <label style="margin-top:0.5rem;">Número de Póliza *</label>
+                        <input type="text" id="pol-numero" required placeholder="Ej: 04-1234567">
+                    </div>
+                    <div class="input-group">
+                        <label>Forma de Pago *</label>
+                        <select id="pol-pago" required onchange="toggleEfectivoCobranzaBox()">
+                            <option value="Efectivo">Efectivo</option>
+                            <option value="Débito Automático (CBU)">Débito Automático (CBU)</option>
+                            <option value="Tarjeta de Crédito">Tarjeta de Crédito</option>
+                            <option value="Cupón / Pago Fácil / Rapipago">Cupón / Pago Fácil / Rapipago</option>
+                            <option value="Transferencia">Transferencia</option>
+                            <option value="A confirmar / Según cartera">A confirmar / Según cartera</option>
+                        </select>
+                    </div>
+                    <div class="input-group">
+                        <label>Nota de la póliza</label>
+                        <input type="text" id="pol-nota" placeholder="Ej: Mandar cupón todos los meses / Revisar franquicia">
+                    </div>
+                    <div class="input-group">
+                        <label>Inicio de Vigencia *</label>
+                        <input type="date" id="pol-inicio" required>
+                    </div>
+                    <div class="input-group">
+                        <label>Fin de Vigencia *</label>
+                        <input type="date" id="pol-fin" required>
+                    </div>
+
+                    <!-- Caja especial: Cobranza en Efectivo -->
+                    <div id="box-efectivo-cobranza" class="bien-box full-col hidden" style="background:#ecfdf5; border-color:#a7f3d0; margin:0.2rem 0 0.5rem;">
+                        <h4 style="color:#047857; margin-bottom:0.5rem;"><i class="fa-solid fa-money-bill-wave"></i> Gestión de Cobranza en Efectivo</h4>
+                        <div class="form-grid">
+                            <div class="input-group" style="margin-bottom:0;">
+                                <label>Vencimiento de Póliza / Cuota Efectivo</label>
+                                <input type="date" id="pol-vencimiento-efectivo">
+                                <small class="muted-text">Si lo dejás vacío, toma el Fin de Vigencia.</small>
+                            </div>
+                            <div class="input-group" style="margin-bottom:0;">
+                                <label>Aviso de cobranza</label>
+                                <label class="checkbox-label" style="margin-top:0.25rem;">
+                                    <input type="checkbox" id="pol-aviso-efectivo" checked>
+                                    <span>Programar aviso para el día del vencimiento</span>
+                                </label>
+                                <input type="text" id="pol-nota-cobranza" placeholder="Ej: Pasar a cobrar en efectivo / Confirmar recibo" style="margin-top:0.35rem;">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Estado de Vigencia / Anulación -->
+                    <div class="input-group full-col">
+                        <label>Estado de la Póliza</label>
+                        <div class="form-grid" style="gap:0.65rem;">
+                            <select id="pol-estado" onchange="toggleAnulacionFields()">
+                                <option value="VIGENTE">Vigente</option>
+                                <option value="ANULADA">Anulada</option>
+                            </select>
+                            <div id="anulacion-motivo-group" class="hidden">
+                                <select id="pol-motivo-anulacion">
+                                    <option value="Falta de pago">Falta de pago</option>
+                                    <option value="Pedido por el cliente">Pedido por el cliente</option>
+                                    <option value="Siniestro total">Siniestro total</option>
+                                    <option value="Otro">Otro</option>
+                                </select>
+                            </div>
+                        </div>
+                        <input type="date" id="pol-fecha-anulacion" class="hidden" style="margin-top:0.4rem;" title="Fecha de anulación">
+                    </div>
+
+                    <!-- Tipo de Bien Asegurado -->
+                    <div class="input-group full-col">
+                        <label>Tipo de Riesgo / Bien Asegurado *</label>
+                        <select id="pol-tipo-bien" onchange="toggleBienFields()" required>
+                            <option value="auto">Automotor / Moto / Vehículo</option>
+                            <option value="casa">Hogar / Casa / Incendio</option>
+                            <option value="negocio">Integral de Comercio / Negocio</option>
+                            <option value="otro">Otro Riesgo (AP Colectivo, Vida, etc.)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Campos Dinámicos: AUTO / MOTO -->
+                <div id="fields-auto" class="bien-box">
+                    <h4>Datos del Vehículo</h4>
+                    <div class="form-grid">
+                        <div class="input-group">
+                            <label>Marca</label>
+                            <input type="text" id="auto-marca" placeholder="Ej: Volkswagen / Corven">
+                        </div>
+                        <div class="input-group">
+                            <label>Modelo / Descripción</label>
+                            <input type="text" id="auto-modelo" placeholder="Ej: Amarok V6">
+                        </div>
+                        <div class="input-group">
+                            <label>Año</label>
+                            <input type="text" id="auto-anio" placeholder="Ej: 2023">
+                        </div>
+                        <div class="input-group">
+                            <label>Patente</label>
+                            <input type="text" id="auto-patente" placeholder="Ej: AF123CD" style="text-transform: uppercase;">
+                        </div>
+                        <div class="input-group">
+                            <label>N° Motor</label>
+                            <input type="text" id="auto-motor" placeholder="Número de motor">
+                        </div>
+                        <div class="input-group">
+                            <label>N° Chasis</label>
+                            <input type="text" id="auto-chasis" placeholder="Número de chasis">
+                        </div>
+                        <div class="input-group full-col">
+                            <label>Cobertura / Producto</label>
+                            <input type="text" id="auto-cobertura" placeholder="Ej: Todo Riesgo / C4 / D">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Campos Dinámicos: CASA -->
+                <div id="fields-casa" class="bien-box hidden">
+                    <h4>Datos de la Vivienda / Hogar</h4>
+                    <div class="input-group">
+                        <label>Domicilio del Riesgo</label>
+                        <input type="text" id="casa-domicilio" placeholder="Calle, altura, piso/depto, localidad">
+                    </div>
+                </div>
+
+                <!-- Campos Dinámicos: NEGOCIO -->
+                <div id="fields-negocio" class="bien-box hidden">
+                    <h4>Datos del Comercio / Negocio</h4>
+                    <div class="form-grid">
+                        <div class="input-group">
+                            <label>Tipo de Negocio / Rubro</label>
+                            <input type="text" id="negocio-tipo" placeholder="Ej: Ferretería, Oficina, Comercio">
+                        </div>
+                        <div class="input-group">
+                            <label>Domicilio Comercial</label>
+                            <input type="text" id="negocio-domicilio" placeholder="Dirección del local">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Campos Dinámicos: OTRO -->
+                <div id="fields-otro" class="bien-box hidden">
+                    <h4>Datos del Riesgo</h4>
+                    <div class="input-group">
+                        <label>Detalle / Ramo</label>
+                        <input type="text" id="otro-detalle" placeholder="Ej: AP Colectivo, Caución, etc.">
+                    </div>
+                </div>
+
+                <!-- Opción Renovación Automática -->
+                <div class="checkbox-area">
+                    <label class="checkbox-label">
+                        <input type="checkbox" id="pol-no-auto">
+                        <span><strong>NO es de renovación automática</strong> (Programar aviso 15 días antes del vencimiento para gestionar renovación)</span>
+                    </label>
+                </div>
+
+                <div class="modal-footer">
+                    <button type="button" class="btn-outline btn-sm" onclick="closeModal('modal-poliza')">Cancelar</button>
+                    <button type="submit" class="btn-primary btn-sm">Guardar Póliza</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL: ANULAR PÓLIZA RÁPIDO -->
+    <div id="modal-anular-poliza" class="modal hidden">
+        <div class="modal-content" style="max-width:440px;">
+            <div class="modal-header">
+                <h3><i class="fa-solid fa-ban" style="color:#dc2626;"></i> Anular Póliza</h3>
+                <span class="close-btn" onclick="closeModal('modal-anular-poliza')">×</span>
+            </div>
+            <form id="form-anular-poliza">
+                <input type="hidden" id="anular-pol-id">
+                <p id="anular-pol-resumen" style="margin-bottom:0.9rem; font-size:0.88rem;"></p>
+                <div class="input-group">
+                    <label>Motivo de anulación *</label>
+                    <select id="anular-motivo" required>
+                        <option value="Falta de pago">Falta de pago</option>
+                        <option value="Pedido por el cliente">Pedido por el cliente</option>
+                        <option value="Siniestro total">Siniestro total</option>
+                        <option value="Otro">Otro</option>
                     </select>
                 </div>
-
-                <!-- Campo para cambio de efectivo -->
-                <div class="form-group" id="cash-change-group" style="display: none;">
-                    <input type="text" id="cash-amount" placeholder="¿Con cuánto vas a pagar? (ej: $10.000)">
+                <div class="input-group">
+                    <label>Fecha de anulación *</label>
+                    <input type="date" id="anular-fecha" required>
                 </div>
-
-                <!-- Datos para transferencia -->
-                <div id="transfer-info" class="transfer-info" style="display: none;">
-                    <p><small>Alias: <strong class="display-bank-alias">sietesolesraul</strong></small></p>
-                    <p><small>CBU: <span class="display-bank-cbu">0070108830004157511274</span></small></p>
-                    <p><small>Recordá enviar el comprobante por WhatsApp.</small></p>
+                <div class="modal-footer">
+                    <button type="button" class="btn-outline btn-sm" onclick="closeModal('modal-anular-poliza')">Cancelar</button>
+                    <button type="submit" class="btn-danger btn-sm"><i class="fa-solid fa-ban"></i> Confirmar Anulación</button>
                 </div>
+            </form>
+        </div>
+    </div>
 
-                <!-- Datos de Cliente -->
-                <div class="form-group">
-                    <input type="text" id="client-name" placeholder="Tu Nombre y Apellido">
-                </div>
-                <div class="form-group">
-                    <textarea id="client-notes" placeholder="Notas adicionales (ej: sin aderezos, aclaraciones)" rows="2"></textarea>
-                </div>
-
-                <!-- Totales -->
-                <div class="summary-box">
-                    <div class="summary-line">
-                        <span>Subtotal:</span>
-                        <span id="cart-subtotal">$0</span>
-                    </div>
-                    <div class="summary-line" id="delivery-cost-line" style="display:none;">
-                        <span>Envío:</span>
-                        <span id="cart-delivery-cost-display">$1.500</span>
-                    </div>
-                    <div class="summary-line total">
-                        <span>Total:</span>
-                        <span id="cart-total">$0</span>
-                    </div>
-                </div>
-
-                <button class="btn-whatsapp" onclick="sendWhatsAppOrder()">
-                    <i class="fa-brands fa-whatsapp"></i> Enviar Pedido por WhatsApp
-                </button>
+    <!-- MODAL: VER DETALLE DE PÓLIZA -->
+    <div id="modal-detalle" class="modal hidden">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>Detalle Completo de Póliza</h3>
+                <span class="close-btn" onclick="closeModal('modal-detalle')">×</span>
+            </div>
+            <div id="detalle-body" class="detalle-content"></div>
+            <div class="modal-footer">
+                <button class="btn-secondary btn-xs" id="btn-detalle-siniestro"><i class="fa-solid fa-car-burst"></i> Registrar Siniestro</button>
+                <button class="btn-danger btn-xs" id="btn-detalle-anular"><i class="fa-solid fa-ban"></i> Anular</button>
+                <button class="btn-outline btn-xs" id="btn-detalle-editar"><i class="fa-solid fa-pen"></i> Editar</button>
+                <button class="btn-primary btn-xs" onclick="closeModal('modal-detalle')">Cerrar</button>
             </div>
         </div>
     </div>
 
-    <!-- Firebase SDKs -->
-    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
-    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-database-compat.js"></script>
+    <!-- MODAL: CARGAR / EDITAR SINIESTRO -->
+    <div id="modal-siniestro" class="modal hidden">
+        <div class="modal-content modal-lg">
+            <div class="modal-header">
+                <h3 id="modal-siniestro-title"><i class="fa-solid fa-car-burst"></i> Nuevo Siniestro</h3>
+                <span class="close-btn" onclick="closeModal('modal-siniestro')">×</span>
+            </div>
+            <form id="form-siniestro">
+                <input type="hidden" id="sin-id">
+                <div class="form-grid">
+                    <div class="input-group">
+                        <label>Cliente *</label>
+                        <select id="sin-cliente" required onchange="onSiniestroClienteChange()">
+                            <option value="">Seleccione un cliente...</option>
+                        </select>
+                    </div>
+                    <div class="input-group">
+                        <label>Compañía Aseguradora *</label>
+                        <select id="sin-compania" required onchange="onSiniestroCompaniaChange()">
+                            <option value="">Seleccione compañía...</option>
+                        </select>
+                    </div>
+                    <div class="input-group full-col">
+                        <label>Póliza *</label>
+                        <select id="sin-poliza" required>
+                            <option value="">Seleccione una póliza...</option>
+                        </select>
+                    </div>
+                    <div class="input-group">
+                        <label>Número de Siniestro *</label>
+                        <input type="text" id="sin-numero" required placeholder="Ej: SIN-984512">
+                    </div>
+                    <div class="input-group">
+                        <label>Fecha del Siniestro *</label>
+                        <input type="date" id="sin-fecha" required>
+                    </div>
+                    <div class="input-group full-col">
+                        <label>Estado *</label>
+                        <select id="sin-estado" required>
+                            <option value="EN_CURSO">En curso</option>
+                            <option value="RESUELTO">Cerrado resuelto</option>
+                            <option value="RECHAZADO">Cerrado rechazado</option>
+                        </select>
+                    </div>
+                    <div class="input-group full-col">
+                        <label>Detalle del Siniestro</label>
+                        <textarea id="sin-detalle" rows="2" placeholder="Describa lo sucedido, daños, terceros, gestiones..."></textarea>
+                    </div>
+
+                    <!-- Aviso / Nota de Seguimiento Programado -->
+                    <div class="bien-box full-col" style="background:#fffbeb; border-color:#fde68a; margin:0.2rem 0;">
+                        <h4 style="color:#b45309; margin-bottom:0.5rem;"><i class="fa-solid fa-bell"></i> Programar Aviso / Nota de Seguimiento</h4>
+                        <div class="form-grid">
+                            <div class="input-group" style="margin-bottom:0;">
+                                <label>Nota de reclamo o control</label>
+                                <input type="text" id="sin-aviso-texto" placeholder="Ej: Reclamar al perito / Pedir ampliación">
+                            </div>
+                            <div class="input-group" style="margin-bottom:0;">
+                                <label>Fecha del aviso</label>
+                                <input type="date" id="sin-aviso-fecha">
+                            </div>
+                        </div>
+                        <label class="checkbox-label" style="margin-top:0.5rem;">
+                            <input type="checkbox" id="sin-aviso-resuelto">
+                            <span>Marcar aviso como ya realizado</span>
+                        </label>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn-outline btn-sm" onclick="closeModal('modal-siniestro')">Cancelar</button>
+                    <button type="submit" class="btn-primary btn-sm">Guardar Siniestro</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
     <script src="script.js"></script>
 </body>
 </html>

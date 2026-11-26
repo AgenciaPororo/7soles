@@ -1,2078 +1,2397 @@
-// Configuración de Firebase Realtime Database
-const firebaseConfig = {
-    databaseURL: "https://soles-eae92-default-rtdb.firebaseio.com"
-};
+// ==========================================
+// 1. CREDENCIALES Y SESIÓN
+// ==========================================
+const VALID_USER = "pasprueba";
+const VALID_PASS = "paspororo";
 
-// Inicializar Firebase
-firebase.initializeApp(firebaseConfig);
-const db = firebase.database();
+const DEFAULT_COMPANIES = ["San Cristóbal", "Sancor", "Mercantil Andina"];
 
-let dbProducts = [];
+const loginForm = document.getElementById("login-form");
+const loginScreen = document.getElementById("login-screen");
+const appContainer = document.getElementById("app-container");
+const loginError = document.getElementById("login-error");
 
-// Orden estricto requerido para el catálogo administrativo y navegación
-const categoryHeaders = {
-    'pizzas': { title: 'Pizzas' },
-    'empanadas': { title: 'Empanadas' },
-    'tartas': { title: 'Tartas' },
-    'sandwichs': { title: 'Sándwiches clásicos' },
-    'sandwichs-esp': { title: 'Sándwiches especiales' },
-    'gratinados': { title: 'Gratinados' },
-    'milanesas': { title: 'Milanesas' },
-    'pastas': { title: 'Pastas caseras' },
-    'lomo': { title: 'Platos de lomo' },
-    'pollo': { title: 'Platos de pollo' },
-    'papas': { title: 'Papas' },
-    'tortillas': { title: 'Tortillas' },
-    'omelette': { title: 'Omelette' },
-    'ensaladas': { title: 'Ensaladas' },
-    'bebidas': { title: 'Bebidas y postres' }
-};
+if (sessionStorage.getItem("mundopas_auth") === "true") {
+    showApp();
+}
 
-// Lista inicial de respaldo completa con ensaladas incluidas
-const initialProductsSeed = [
-    // PIZZAS
-    { id: "p1", categoria: "pizzas", nombre: "Muzzarella", precio: 4500, precio_secundario: 8000, disponible: "TRUE" },
-    { id: "p2", categoria: "pizzas", nombre: "Especial", precio: 5000, precio_secundario: 9000, disponible: "TRUE" },
+loginForm.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const user = document.getElementById("username").value.trim();
+    const pass = document.getElementById("password").value.trim();
 
-    // EMPANADAS
-    { id: "e1", categoria: "empanadas", nombre: "Carne", precio: 2500, precio_secundario: 27000, disponible: "TRUE" },
-    { id: "e2", categoria: "empanadas", nombre: "Jamón y Queso", precio: 2500, precio_secundario: 27000, disponible: "TRUE" },
-
-    // TARTAS
-    { id: "t1", categoria: "tartas", nombre: "Verdura", precio: 3000, precio_secundario: 5500, disponible: "TRUE" },
-
-    // SÁNDWICHES CLÁSICOS
-    { id: "s1", categoria: "sandwichs", nombre: "Sándwich de Miga", precio: 2200, disponible: "TRUE" },
-    { id: "s2", categoria: "sandwichs", nombre: "Tostado o Carlito", precio: 3500, disponible: "TRUE" },
-
-    // SÁNDWICHES ESPECIALES
-    { id: "se1", categoria: "sandwichs-esp", nombre: "Hamburguesa Completa", precio: 6500, disponible: "TRUE" },
-
-    // GRATINADOS
-    { id: "g1", categoria: "gratinados", nombre: "Gratinado de Jamón y Queso", precio: 7000, disponible: "TRUE" },
-
-    // MILANESAS (precio: Pollo, precio_secundario: Carne)
-    { id: "m1", categoria: "milanesas", nombre: "Milanesa Completa", precio: 8500, precio_secundario: 9500, disponible: "TRUE" },
-    { id: "m2", categoria: "milanesas", nombre: "Milanesa Napolitana", precio: 9500, precio_secundario: 10500, disponible: "TRUE" },
-
-    // PASTAS
-    { id: "pas1", categoria: "pastas", nombre: "Tallarines", precio: 6000, disponible: "TRUE" },
-
-    // PLATOS DE LOMO
-    { id: "l1", categoria: "lomo", nombre: "Grillado a la Plancha", precio: 12500, disponible: "TRUE" },
-
-    // PLATOS DE POLLO
-    { id: "po1", categoria: "pollo", nombre: "Grillado a la Plancha", precio: 11000, disponible: "TRUE" },
-
-    // PAPAS
-    { id: "pap1", categoria: "papas", nombre: "Papas Fritas Chicas", precio: 7000, disponible: "TRUE" },
-
-    // TORTILLAS
-    { id: "tor1", categoria: "tortillas", nombre: "Tortilla de Papas Chica", precio: 7000, disponible: "TRUE" },
-
-    // OMELETTE
-    { id: "ome1", categoria: "omelette", nombre: "Omelette Tradicional", precio: 7000, disponible: "TRUE" },
-
-    // ENSALADAS
-    { id: "ens1", categoria: "ensaladas", nombre: "Ensalada Chica", precio: 4000, disponible: "TRUE" },
-    { id: "ens2", categoria: "ensaladas", nombre: "Ensalada Grande", precio: 4900, disponible: "TRUE" },
-    { id: "ens3", categoria: "ensaladas", nombre: "Ensalada Chica Especial", precio: 5000, disponible: "TRUE" },
-    { id: "ens4", categoria: "ensaladas", nombre: "Ensalada Grande Especial", precio: 6500, disponible: "TRUE" },
-
-    // BEBIDAS & POSTRES
-    { id: "b1", categoria: "bebidas", subtipo: "bebida", nombre: "Gaseosa 1.5L", precio: 3500, disponible: "TRUE" },
-    { id: "b2", categoria: "bebidas", subtipo: "postre", nombre: "Flan Casero", precio: 2500, disponible: "TRUE" }
-];
-
-let menuDiario = {
-    opt1: 'Cargando...', price1: 0,
-    opt2: 'Cargando...', price2: 0,
-    optVeg: 'Cargando...', priceVeg: 0
-};
-
-let configOtros = {
-    deliveryCost: 1500,
-    cbu: '0070108830004157511274',
-    alias: 'sietesolesraul',
-    ensChica: 4000,
-    ensGrande: 4900,
-    ensEspChica: 5000,
-    ensEspGrande: 6500
-};
-
-let selectedMenuDiarioOption = 'opt1';
-
-let isMenuDiarioChanged = false;
-let isOtrosChanged = false;
-let isEnsaladasChanged = false;
-let isProductsPanelChanged = false;
-let pendingCloseAction = null;
-let pendingDeleteIndex = null;
-
-const defaultImages = {
-    'pizzas': 'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcS9ZNVFLDhCCq16vmXQqERkmn827qJGAjgtMzVfK-CYjw&s=10',
-    'empanadas': 'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRk4Ev4Q5IwuYlwhO0ghjG4t9WF9CpVxCkG1CBUrNpBIQ&s=10',
-    'tartas': 'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRqoP0IL6wVRQC9hkFMHyCvuoH5hvCMB2fW9GdJ5MzBhA&s=10',
-    'sandwichs': 'https://images.unsplash.com/photo-1509722747041-616f39b57569?auto=format&fit=crop&w=1000&q=80',
-    'sandwichs-esp': 'https://images.unsplash.com/photo-1568901346375-23c9450c58cd?auto=format&fit=crop&w=1000&q=80',
-    'gratinados': 'https://images.unsplash.com/photo-1528735602780-2552fd46c7af?auto=format&fit=crop&w=1000&q=80',
-    'milanesas': 'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTILeBZQoubn5fXEYg-Z9dRAoBvvb6pDZ9O5j1FOsb1Dg&s=10',
-    'pastas': 'https://images.unsplash.com/photo-1551183053-bf91a1d81141?auto=format&fit=crop&w=1000&q=80',
-    'lomo': 'https://images.unsplash.com/photo-1544025162-d76694265947?auto=format&fit=crop&w=1000&q=80',
-    'pollo': 'https://images.unsplash.com/photo-1532550907401-a500c9a57435?auto=format&fit=crop&w=1000&q=80',
-    'papas': 'https://images.unsplash.com/photo-1573080496219-bb080dd4f877?auto=format&fit=crop&w=1000&q=80',
-    'tortillas': 'https://images.unsplash.com/photo-1613564834361-9436948817d1?auto=format&fit=crop&w=1000&q=80',
-    'omelette': 'https://images.unsplash.com/photo-1525351484163-7529414344d8?auto=format&fit=crop&w=1000&q=80',
-    'ensaladas': 'https://images.unsplash.com/photo-1512621776951-a57141f2eefd?auto=format&fit=crop&w=1000&q=80',
-    'bebidas': 'https://images.unsplash.com/photo-1622483767028-3f66f32aef97?auto=format&fit=crop&w=1000&q=80'
-};
-
-// Ingredientes para las ensaladas según requerimientos
-const baseIngredients = ["Lechuga", "Tomate", "Cebolla", "Huevo", "Zanahoria"];
-const extraIngredients = ["Pollo", "Choclo", "Jamón", "Queso", "Ananá", "Palmitos"];
-const saladLimits = { 'chica': 3, 'grande': 5, 'esp-chica': 4, 'esp-grande': 5 };
-
-let cart = [];
-let pendingSaladItem = null;
-let pendingSwBtnElement = null;
-
-let pizzaFlavors = [];
-let empanadaFlavors = [];
-let tartaFlavors = [];
-let sandwichsClasicos = [];
-let sandwichsEspeciales = [];
-let gratinadosList = [];
-let milanesasList = [];
-let pastasList = [];
-let lomoList = [];
-let polloList = [];
-let papasOptions = [];
-let tortillasList = [];
-let omelettesList = [];
-
-let selectedPizzaIdx = 0;
-let selectedPizzaSize = 'half';
-let selectedEmpanadaFlavor = '';
-let selectedEmpanadaQty = "1";
-let selectedTartaFlavorIdx = 0;
-let selectedTartaPortion = "1";
-let selectedSwClasicoIdx = 0;
-let selectedSwEspIdx = 0;
-let selectedGratinadoIdx = 0;
-let selectedMilaIdx = 0;
-let selectedPastaIdx = 0;
-let selectedLomoIdx = 0;
-let selectedPolloIdx = 0;
-let selectedSaladType = "chica";
-let selectedSaladIngredients = new Set();
-
-document.addEventListener('DOMContentLoaded', () => {
-    listenToMenuDiario();
-    listenToConfigOtros();
-    renderCategoryPills();
-    listenToProducts();
-
-    const passInput = document.getElementById('admin-pass-input');
-    if (passInput) {
-        passInput.addEventListener('keydown', (e) => {
-            if (e.key === 'Enter') verifyAdminPass();
-        });
+    if (user === VALID_USER && pass === VALID_PASS) {
+        sessionStorage.setItem("mundopas_auth", "true");
+        loginError.textContent = "";
+        showApp();
+    } else {
+        loginError.textContent = "Usuario o contraseña incorrectos.";
     }
 });
 
-function showToast(msg) {
-    const toast = document.getElementById('toast-notification');
-    const toastMsg = document.getElementById('toast-message');
-    if (toast && toastMsg) {
-        toastMsg.innerText = msg;
-        toast.classList.add('show');
-        setTimeout(() => toast.classList.remove('show'), 3000);
-    }
+document.getElementById("btn-logout").addEventListener("click", () => {
+    sessionStorage.removeItem("mundopas_auth");
+    location.reload();
+});
+
+function showApp() {
+    loginScreen.classList.add("hidden");
+    appContainer.classList.remove("hidden");
+    initApp();
 }
 
-function listenToConfigOtros() {
-    db.ref("ConfigOtros").on("value", (snapshot) => {
-        const data = snapshot.val();
-        if (data) {
-            configOtros = {
-                deliveryCost: parseInt(data.deliveryCost) || 1500,
-                cbu: data.cbu || '0070108830004157511274',
-                alias: data.alias || 'sietesolesraul',
-                ensChica: parseInt(data.ensChica) || 4000,
-                ensGrande: parseInt(data.ensGrande) || 4900,
-                ensEspChica: parseInt(data.ensEspChica) || 5000,
-                ensEspGrande: parseInt(data.ensEspGrande) || 6500
-            };
-        } else {
-            db.ref("ConfigOtros").set(configOtros);
-        }
-        updateUIWithConfigOtros();
-        renderMenu();
-    });
+// ==========================================
+// 2. CAPA DE BASE DE DATOS (LocalStorage)
+// ==========================================
+let idCounter = 0;
+function nextUid(prefix) {
+    idCounter += 1;
+    return `${prefix}-${Date.now()}-${idCounter}-${Math.floor(Math.random() * 10000)}`;
 }
 
-function updateUIWithConfigOtros() {
-    const formattedCost = `$${configOtros.deliveryCost.toLocaleString('es-AR')}`;
-    document.querySelectorAll('.md-delivery-price-text, .cart-delivery-price-text').forEach(el => {
-        el.innerText = `+${formattedCost}`;
-    });
-    document.querySelectorAll('.display-bank-cbu').forEach(el => el.innerText = configOtros.cbu);
-    document.querySelectorAll('.display-bank-alias').forEach(el => el.innerText = configOtros.alias);
-    
-    const delDisplay = document.getElementById('cart-delivery-cost-display');
-    if (delDisplay) delDisplay.innerText = formattedCost;
-
-    updateCartTotal();
-}
-
-function listenToMenuDiario() {
-    db.ref("MenuDiario").on("value", (snapshot) => {
-        const data = snapshot.val();
-        if (data) {
-            menuDiario = {
-                opt1: data.opt1 || 'No disponible',
-                price1: parseInt(data.price1) || 0,
-                opt2: data.opt2 || 'No disponible',
-                price2: parseInt(data.price2) || 0,
-                optVeg: data.optVeg || 'No disponible',
-                priceVeg: parseInt(data.priceVeg) || 0
-            };
-        } else {
-            const defaultMenu = {
-                opt1: 'Milanesa con puré', price1: 4500,
-                opt2: 'Pastel de papa', price2: 4500,
-                optVeg: 'Tarta de verduras con ensalada', priceVeg: 4200
-            };
-            db.ref("MenuDiario").set(defaultMenu);
-        }
-    });
-}
-
-function listenToProducts() {
-    db.ref("Productos").on("value", (snapshot) => {
-        const data = snapshot.val();
-        dbProducts = [];
-
-        if (!data) {
-            const updates = {};
-            initialProductsSeed.forEach(prod => updates[`Productos/${prod.id}`] = prod);
-            db.ref().update(updates);
-            return;
-        }
-
-        Object.keys(data).forEach(key => {
-            dbProducts.push({
-                id: key,
-                ...data[key],
-                subtipo: data[key].subtipo || 'bebida',
-                disponible: data[key].disponible !== undefined ? String(data[key].disponible).toUpperCase() : 'TRUE'
-            });
-        });
-
-        parseProductsData();
-        renderMenu();
-
-        const adminModal = document.getElementById('admin-panel-modal');
-        if (adminModal && adminModal.classList.contains('open')) {
-            renderAdminProductsList(document.getElementById('admin-search-input')?.value || '');
-        }
-    });
-}
-
-function parseProductsData() {
-    const activeProducts = dbProducts.filter(p => String(p.disponible).toUpperCase() === 'TRUE');
-
-    pizzaFlavors = activeProducts.filter(p => p.categoria === 'pizzas').map(p => ({
-        id: p.id, name: p.nombre, halfPrice: parseInt(p.precio) || 0, fullPrice: parseInt(p.precio_secundario) || 0
-    }));
-
-    empanadaFlavors = activeProducts.filter(p => p.categoria === 'empanadas').map(p => p.nombre);
-
-    tartaFlavors = activeProducts.filter(p => p.categoria === 'tartas').map(p => ({
-        id: p.id, name: p.nombre, price1: parseInt(p.precio) || 0, price2: parseInt(p.precio_secundario) || 0
-    }));
-
-    sandwichsClasicos = activeProducts.filter(p => p.categoria === 'sandwichs').map(p => ({
-        id: p.id, name: p.nombre, price: parseInt(p.precio) || 0
-    }));
-
-    sandwichsEspeciales = activeProducts.filter(p => p.categoria === 'sandwichs-esp').map(p => ({
-        id: p.id, name: p.nombre, price: parseInt(p.precio) || 0
-    }));
-
-    gratinadosList = activeProducts.filter(p => p.categoria === 'gratinados').map(p => ({
-        id: p.id, name: p.nombre, price: parseInt(p.precio) || 0
-    }));
-
-    milanesasList = activeProducts.filter(p => p.categoria === 'milanesas').map(p => ({
-        id: p.id,
-        name: p.nombre,
-        pricePollo: parseInt(p.precio) || 0,
-        priceTernera: parseInt(p.precio_secundario) || (parseInt(p.precio) || 0)
-    }));
-
-    pastasList = activeProducts.filter(p => p.categoria === 'pastas').map(p => ({
-        id: p.id, name: p.nombre, price: parseInt(p.precio) || 0
-    }));
-
-    lomoList = activeProducts.filter(p => p.categoria === 'lomo').map(p => ({
-        id: p.id, name: p.nombre, price: parseInt(p.precio) || 0
-    }));
-
-    polloList = activeProducts.filter(p => p.categoria === 'pollo').map(p => ({
-        id: p.id, name: p.nombre, price: parseInt(p.precio) || 0
-    }));
-
-    papasOptions = activeProducts.filter(p => p.categoria === 'papas').map(p => ({
-        id: p.id, name: p.nombre, price: parseInt(p.precio) || 0
-    }));
-
-    tortillasList = activeProducts.filter(p => p.categoria === 'tortillas').map(p => ({
-        id: p.id, name: p.nombre, price: parseInt(p.precio) || 0
-    }));
-
-    omelettesList = activeProducts.filter(p => p.categoria === 'omelette').map(p => ({
-        id: p.id, name: p.nombre, price: parseInt(p.precio) || 0
-    }));
-}
-
-function openConfigModal() {
-    const input = document.getElementById('admin-pass-input');
-    input.value = '';
-    input.type = 'password';
-    document.getElementById('pass-eye-icon').className = 'fa-solid fa-eye';
-    document.getElementById('config-auth-modal').classList.add('open');
-    setTimeout(() => input.focus(), 100);
-}
-
-function closeConfigAuthModal() {
-    document.getElementById('config-auth-modal').classList.remove('open');
-}
-
-function togglePasswordVisibility() {
-    const input = document.getElementById('admin-pass-input');
-    const icon = document.getElementById('pass-eye-icon');
-    if (input.type === 'password') {
-        input.type = 'text';
-        icon.className = 'fa-solid fa-eye-slash';
-    } else {
-        input.type = 'password';
-        icon.className = 'fa-solid fa-eye';
-    }
-}
-
-function verifyAdminPass() {
-    const pass = document.getElementById('admin-pass-input').value;
-    if (pass === '7solespororo') {
-        closeConfigAuthModal();
-        openAdminSelectorModal();
-    } else {
-        alert('Contraseña incorrecta.');
-    }
-}
-
-function openAdminSelectorModal() {
-    document.getElementById('admin-menu-selector-modal').classList.add('open');
-}
-
-function closeAdminSelectorModal() {
-    document.getElementById('admin-menu-selector-modal').classList.remove('open');
-}
-
-function openAdminProductsPanel() {
-    closeAdminSelectorModal();
-    isProductsPanelChanged = false;
-    openAdminPanel();
-}
-
-function cancelAdminProductsModal() {
-    document.getElementById('admin-panel-modal').classList.remove('open');
-    openAdminSelectorModal();
-}
-
-function exitAdminProductsModal() {
-    document.getElementById('admin-panel-modal').classList.remove('open');
-    showToast("Catálogo guardado con éxito");
-}
-
-function openAdminMenuDiarioPanel() {
-    closeAdminSelectorModal();
-    document.getElementById('admin-menu-opt1').value = menuDiario.opt1 || '';
-    document.getElementById('admin-menu-price1').value = menuDiario.price1 || '';
-    document.getElementById('admin-menu-opt2').value = menuDiario.opt2 || '';
-    document.getElementById('admin-menu-price2').value = menuDiario.price2 || '';
-    document.getElementById('admin-menu-optveg').value = menuDiario.optVeg || '';
-    document.getElementById('admin-menu-priceveg').value = menuDiario.priceVeg || '';
-    
-    isMenuDiarioChanged = false;
-    document.getElementById('admin-menu-diario-modal').classList.add('open');
-}
-
-function markMenuDiarioChanged() { isMenuDiarioChanged = true; }
-
-function cancelAdminMenuDiarioModal() {
-    forceCloseAdminMenuDiarioModal();
-    openAdminSelectorModal();
-}
-
-function forceCloseAdminMenuDiarioModal() {
-    document.getElementById('admin-menu-diario-modal').classList.remove('open');
-    isMenuDiarioChanged = false;
-}
-
-function saveAdminMenuDiario() {
-    const opt1 = document.getElementById('admin-menu-opt1').value.trim();
-    const price1 = parseInt(document.getElementById('admin-menu-price1').value) || 0;
-    const opt2 = document.getElementById('admin-menu-opt2').value.trim();
-    const price2 = parseInt(document.getElementById('admin-menu-price2').value) || 0;
-    const optVeg = document.getElementById('admin-menu-optveg').value.trim();
-    const priceVeg = parseInt(document.getElementById('admin-menu-priceveg').value) || 0;
-
-    const updatedMenu = {
-        opt1: opt1 || 'No disponible', price1,
-        opt2: opt2 || 'No disponible', price2,
-        optVeg: optVeg || 'No disponible', priceVeg
+function defaultCompanyMeta(name) {
+    return {
+        name,
+        codigoPas: "",
+        notasRankeadas: [], // [{ id, texto }]
+        materiales: []      // [{ id, nombre, tipo, tamano, fecha, dataUrl }]
     };
+}
 
-    db.ref("MenuDiario").set(updatedMenu).then(() => {
-        forceCloseAdminMenuDiarioModal();
-        showToast("Menú del Día guardado correctamente");
+const DB = {
+    getClientes() {
+        try {
+            return JSON.parse(localStorage.getItem("mp_clientes")) || [];
+        } catch {
+            return [];
+        }
+    },
+    saveAllClientes(clientes) {
+        localStorage.setItem("mp_clientes", JSON.stringify(clientes));
+    },
+    upsertCliente(cliente) {
+        const clientes = this.getClientes();
+        const idx = clientes.findIndex(c => c.id === cliente.id);
+        if (idx >= 0) {
+            clientes[idx] = cliente;
+        } else {
+            clientes.push(cliente);
+        }
+        this.saveAllClientes(clientes);
+    },
+    deleteClientesByIds(ids) {
+        const idSet = new Set(ids);
+        const remainingClientes = this.getClientes().filter(c => !idSet.has(c.id));
+        const remainingPolizas = this.getPolizas().filter(p => !idSet.has(p.clienteId));
+        this.saveAllClientes(remainingClientes);
+        this.saveAllPolizas(remainingPolizas);
+    },
+    getPolizas() {
+        try {
+            return JSON.parse(localStorage.getItem("mp_polizas")) || [];
+        } catch {
+            return [];
+        }
+    },
+    saveAllPolizas(polizas) {
+        localStorage.setItem("mp_polizas", JSON.stringify(polizas));
+    },
+    upsertPoliza(poliza) {
+        const polizas = this.getPolizas();
+        const idx = polizas.findIndex(p => p.id === poliza.id);
+        if (idx >= 0) {
+            polizas[idx] = poliza;
+        } else {
+            polizas.push(poliza);
+        }
+        this.saveAllPolizas(polizas);
+    },
+    deletePoliza(id) {
+        const polizas = this.getPolizas().filter(p => p.id !== id);
+        this.saveAllPolizas(polizas);
+    },
+    deletePolizasByIds(ids) {
+        const idSet = new Set(ids);
+        const remaining = this.getPolizas().filter(p => !idSet.has(p.id));
+        this.saveAllPolizas(remaining);
+    },
+    getCompanias() {
+        try {
+            const raw = localStorage.getItem("mp_companias");
+            if (!raw) {
+                localStorage.setItem("mp_companias", JSON.stringify(DEFAULT_COMPANIES));
+                return [...DEFAULT_COMPANIES];
+            }
+            const parsed = JSON.parse(raw);
+            return Array.isArray(parsed) && parsed.length > 0 ? parsed : [...DEFAULT_COMPANIES];
+        } catch {
+            return [...DEFAULT_COMPANIES];
+        }
+    },
+    saveAllCompanias(companias) {
+        localStorage.setItem("mp_companias", JSON.stringify(companias));
+    },
+    getCompaniasMetaMap() {
+        const names = this.getCompanias();
+        let stored = {};
+        try {
+            stored = JSON.parse(localStorage.getItem("mp_companias_meta")) || {};
+        } catch {
+            stored = {};
+        }
+        const map = {};
+        names.forEach(name => {
+            const base = defaultCompanyMeta(name);
+            const item = stored[name] || {};
+            map[name] = {
+                ...base,
+                ...item,
+                name,
+                notasRankeadas: Array.isArray(item.notasRankeadas) ? item.notasRankeadas : [],
+                materiales: Array.isArray(item.materiales) ? item.materiales : []
+            };
+        });
+        return map;
+    },
+    saveCompaniaMeta(name, metaObj) {
+        let stored = {};
+        try {
+            stored = JSON.parse(localStorage.getItem("mp_companias_meta")) || {};
+        } catch {
+            stored = {};
+        }
+        stored[name] = {
+            ...defaultCompanyMeta(name),
+            ...metaObj,
+            name
+        };
+        localStorage.setItem("mp_companias_meta", JSON.stringify(stored));
+    },
+    removeCompaniaMeta(name) {
+        let stored = {};
+        try {
+            stored = JSON.parse(localStorage.getItem("mp_companias_meta")) || {};
+        } catch {
+            stored = {};
+        }
+        delete stored[name];
+        localStorage.setItem("mp_companias_meta", JSON.stringify(stored));
+    },
+    getSiniestros() {
+        try {
+            return JSON.parse(localStorage.getItem("mp_siniestros")) || [];
+        } catch {
+            return [];
+        }
+    },
+    saveAllSiniestros(siniestros) {
+        localStorage.setItem("mp_siniestros", JSON.stringify(siniestros));
+    },
+    upsertSiniestro(siniestro) {
+        const list = this.getSiniestros();
+        const idx = list.findIndex(s => s.id === siniestro.id);
+        if (idx >= 0) {
+            list[idx] = siniestro;
+        } else {
+            list.push(siniestro);
+        }
+        this.saveAllSiniestros(list);
+    },
+    deleteSiniestro(id) {
+        const list = this.getSiniestros().filter(s => s.id !== id);
+        this.saveAllSiniestros(list);
+    }
+};
+
+// ==========================================
+// 3. NAVEGACIÓN, COMPAÑÍAS Y MODALES
+// ==========================================
+let currentCompanyFilter = "TODAS";
+let currentQuickFilter = "TODAS";
+let currentSiniestroStatusFilter = "TODOS";
+let selectedCompaniaView = null;
+
+let selectedPolizaIds = new Set();
+let selectedClienteIds = new Set();
+
+function switchMainTab(tab) {
+    document.querySelectorAll(".nav-tab").forEach(btn => {
+        btn.classList.toggle("active", btn.dataset.tab === tab);
+    });
+    document.getElementById("view-polizas").classList.toggle("hidden", tab !== "polizas");
+    document.getElementById("view-clientes").classList.toggle("hidden", tab !== "clientes");
+    document.getElementById("view-companias").classList.toggle("hidden", tab !== "companias");
+    document.getElementById("view-siniestros").classList.toggle("hidden", tab !== "siniestros");
+
+    if (tab === "siniestros") {
+        populateSiniestroCompanyFilter();
+        renderSiniestros();
+    } else if (tab === "clientes") {
+        renderClientesPage();
+    } else if (tab === "companias") {
+        renderCompaniasWorkspace();
+    } else {
+        renderPolizas();
+    }
+}
+
+function initApp() {
+    const comps = DB.getCompanias();
+    if (!selectedCompaniaView || !comps.includes(selectedCompaniaView)) {
+        selectedCompaniaView = comps[0] || null;
+    }
+    renderCompanyFiltersAndSelects();
+    populateClientesSelect();
+    renderPolizas();
+    renderClientesPage();
+    renderCompaniasWorkspace();
+    renderSiniestros();
+    checkRenovaciones();
+    checkCobranzaEfectivo();
+    checkSiniestrosAvisos();
+    checkIncompleteClientes();
+}
+
+function openModal(id) {
+    if (id === "modal-masiva") {
+        renderCompanyFiltersAndSelects();
+    }
+    document.getElementById(id).classList.remove("hidden");
+}
+
+function closeModal(id) {
+    document.getElementById(id).classList.add("hidden");
+}
+
+function renderCompanyFiltersAndSelects() {
+    const companias = DB.getCompanias();
+    if (currentCompanyFilter !== "TODAS" && !companias.includes(currentCompanyFilter)) {
+        currentCompanyFilter = "TODAS";
+    }
+
+    const filterContainer = document.getElementById("company-filters");
+    filterContainer.innerHTML = "";
+
+    const allBtn = document.createElement("button");
+    allBtn.type = "button";
+    allBtn.className = `filter-btn ${currentCompanyFilter === "TODAS" ? "active" : ""}`;
+    allBtn.dataset.company = "TODAS";
+    allBtn.textContent = "Todas";
+    allBtn.addEventListener("click", () => selectCompanyFilter("TODAS"));
+    filterContainer.appendChild(allBtn);
+
+    companias.forEach(comp => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = `filter-btn ${currentCompanyFilter === comp ? "active" : ""}`;
+        btn.dataset.company = comp;
+        btn.textContent = comp;
+        btn.addEventListener("click", () => selectCompanyFilter(comp));
+        filterContainer.appendChild(btn);
+    });
+
+    fillCompanySelect("pol-compania", companias);
+    fillCompanySelect("masiva-compania", companias);
+    populateSiniestroCompanyFilter();
+}
+
+function selectCompanyFilter(company) {
+    currentCompanyFilter = company;
+    document.querySelectorAll("#company-filters .filter-btn").forEach(b => {
+        b.classList.toggle("active", b.dataset.company === company);
+    });
+    renderPolizas();
+}
+
+function fillCompanySelect(selectId, companias, selectedVal = "") {
+    const sel = document.getElementById(selectId);
+    if (!sel) return;
+    const prev = selectedVal || sel.value;
+    sel.innerHTML = "";
+    if (companias.length === 0) {
+        const opt = document.createElement("option");
+        opt.value = "";
+        opt.textContent = "Sin compañías (agregue una)";
+        sel.appendChild(opt);
+        return;
+    }
+    companias.forEach(c => {
+        const opt = document.createElement("option");
+        opt.value = c;
+        opt.textContent = c;
+        if (c === prev) opt.selected = true;
+        sel.appendChild(opt);
     });
 }
 
-function openAdminEnsaladasPanel() {
-    closeAdminSelectorModal();
-    document.getElementById('admin-ens-chica').value = configOtros.ensChica || 4000;
-    document.getElementById('admin-ens-grande').value = configOtros.ensGrande || 4900;
-    document.getElementById('admin-ens-esp-chica').value = configOtros.ensEspChica || 5000;
-    document.getElementById('admin-ens-esp-grande').value = configOtros.ensEspGrande || 6500;
+// ==========================================
+// 3B. COMPAÑÍAS: ESTADÍSTICAS, CÓDIGO PAS, MATERIAL Y RANKING
+// ==========================================
+document.getElementById("form-nueva-compania").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const inputNombre = document.getElementById("nueva-compania-nombre");
+    const inputCodigo = document.getElementById("nueva-compania-codigo");
+    const nombre = inputNombre.value.trim();
+    const codigoPas = inputCodigo.value.trim();
+    if (!nombre) return;
 
-    isEnsaladasChanged = false;
-    document.getElementById('admin-ensaladas-modal').classList.add('open');
-}
-
-function markEnsaladasChanged() { isEnsaladasChanged = true; }
-
-function cancelAdminEnsaladasModal() {
-    forceCloseAdminEnsaladasModal();
-    openAdminSelectorModal();
-}
-
-function forceCloseAdminEnsaladasModal() {
-    document.getElementById('admin-ensaladas-modal').classList.remove('open');
-    isEnsaladasChanged = false;
-}
-
-function saveAdminEnsaladas() {
-    const ensChica = parseInt(document.getElementById('admin-ens-chica').value) || 0;
-    const ensGrande = parseInt(document.getElementById('admin-ens-grande').value) || 0;
-    const ensEspChica = parseInt(document.getElementById('admin-ens-esp-chica').value) || 0;
-    const ensEspGrande = parseInt(document.getElementById('admin-ens-esp-grande').value) || 0;
-
-    if (isNaN(ensChica) || isNaN(ensGrande) || isNaN(ensEspChica) || isNaN(ensEspGrande)) {
-        alert('Por favor ingresá precios válidos para las ensaladas.');
+    const companias = DB.getCompanias();
+    const exists = companias.some(c => c.toLowerCase() === nombre.toLowerCase());
+    if (exists) {
+        alert("Esa compañía ya existe.");
         return;
     }
 
-    const updated = {
-        ...configOtros,
-        ensChica,
-        ensGrande,
-        ensEspChica,
-        ensEspGrande
-    };
-
-    db.ref("ConfigOtros").set(updated).then(() => {
-        forceCloseAdminEnsaladasModal();
-        showToast("Precios de ensaladas guardados correctamente");
+    companias.push(nombre);
+    DB.saveAllCompanias(companias);
+    DB.saveCompaniaMeta(nombre, {
+        ...defaultCompanyMeta(nombre),
+        codigoPas
     });
-}
 
-function openAdminOtrosPanel() {
-    closeAdminSelectorModal();
-    document.getElementById('admin-delivery-cost').value = configOtros.deliveryCost || 1500;
-    document.getElementById('admin-bank-cbu').value = configOtros.cbu || '';
-    document.getElementById('admin-bank-alias').value = configOtros.alias || '';
+    selectedCompaniaView = nombre;
+    inputNombre.value = "";
+    inputCodigo.value = "";
+    renderCompanyFiltersAndSelects();
+    renderCompaniasWorkspace();
+});
 
-    isOtrosChanged = false;
-    document.getElementById('admin-otros-modal').classList.add('open');
-}
-
-function markOtrosChanged() { isOtrosChanged = true; }
-
-function cancelAdminOtrosModal() {
-    forceCloseAdminOtrosModal();
-    openAdminSelectorModal();
-}
-
-function forceCloseAdminOtrosModal() {
-    document.getElementById('admin-otros-modal').classList.remove('open');
-    isOtrosChanged = false;
-}
-
-function saveAdminOtros() {
-    const cost = parseInt(document.getElementById('admin-delivery-cost').value);
-    const cbu = document.getElementById('admin-bank-cbu').value.trim();
-    const alias = document.getElementById('admin-bank-alias').value.trim();
-
-    if (isNaN(cost) || !cbu || !alias) {
-        alert('Por favor completá todos los campos correctamente.');
-        return;
+function eliminarCompania(nombre) {
+    if (!confirm(`¿Seguro que desea eliminar la compañía "${nombre}"?`)) return;
+    const updated = DB.getCompanias().filter(c => c !== nombre);
+    DB.saveAllCompanias(updated);
+    DB.removeCompaniaMeta(nombre);
+    if (currentCompanyFilter === nombre) {
+        currentCompanyFilter = "TODAS";
     }
-
-    const updated = { 
-        ...configOtros,
-        deliveryCost: cost, 
-        cbu, 
-        alias
-    };
-
-    db.ref("ConfigOtros").set(updated).then(() => {
-        forceCloseAdminOtrosModal();
-        showToast("Datos generales guardados correctamente");
-    });
-}
-
-function openUnsavedModal() {
-    document.getElementById('confirm-unsaved-modal').classList.add('open');
-}
-
-function closeUnsavedModal() {
-    document.getElementById('confirm-unsaved-modal').classList.remove('open');
-}
-
-function confirmSaveAndExit() {
-    closeUnsavedModal();
-    if (pendingCloseAction && pendingCloseAction.save) pendingCloseAction.save();
-}
-
-function confirmExitWithoutSave() {
-    closeUnsavedModal();
-    if (pendingCloseAction && pendingCloseAction.close) pendingCloseAction.close();
-}
-
-function openMenuDiarioModal() {
-    const container = document.getElementById('menu-diario-options-container');
-    container.innerHTML = `
-        <label class="menu-diario-card-option selected" onclick="selectMenuDiarioOption('opt1', this)">
-            <div style="display:flex; align-items:center; gap:10px;">
-                <input type="radio" name="public-menu-opt" value="opt1" checked>
-                <div class="menu-diario-opt-info">
-                    <span class="menu-diario-opt-title">Opción 1</span>
-                    <span class="menu-diario-opt-desc">${menuDiario.opt1}</span>
-                </div>
-            </div>
-            <span class="menu-diario-opt-price">${menuDiario.price1 > 0 ? `$${menuDiario.price1.toLocaleString('es-AR')}` : ''}</span>
-        </label>
-        <label class="menu-diario-card-option" onclick="selectMenuDiarioOption('opt2', this)">
-            <div style="display:flex; align-items:center; gap:10px;">
-                <input type="radio" name="public-menu-opt" value="opt2">
-                <div class="menu-diario-opt-info">
-                    <span class="menu-diario-opt-title">Opción 2</span>
-                    <span class="menu-diario-opt-desc">${menuDiario.opt2}</span>
-                </div>
-            </div>
-            <span class="menu-diario-opt-price">${menuDiario.price2 > 0 ? `$${menuDiario.price2.toLocaleString('es-AR')}` : ''}</span>
-        </label>
-        <label class="menu-diario-card-option" onclick="selectMenuDiarioOption('optVeg', this)">
-            <div style="display:flex; align-items:center; gap:10px;">
-                <input type="radio" name="public-menu-opt" value="optVeg">
-                <div class="menu-diario-opt-info">
-                    <span class="menu-diario-opt-title">Menú Vegetariano</span>
-                    <span class="menu-diario-opt-desc">${menuDiario.optVeg}</span>
-                </div>
-            </div>
-            <span class="menu-diario-opt-price">${menuDiario.priceVeg > 0 ? `$${menuDiario.priceVeg.toLocaleString('es-AR')}` : ''}</span>
-        </label>
-    `;
-    selectedMenuDiarioOption = 'opt1';
-    updateMdCheckoutFields();
-    document.getElementById('public-menu-diario-modal').classList.add('open');
-}
-
-function closeMenuDiarioModal() {
-    document.getElementById('public-menu-diario-modal').classList.remove('open');
-}
-
-function selectMenuDiarioOption(key, element) {
-    selectedMenuDiarioOption = key;
-    document.querySelectorAll('.menu-diario-card-option').forEach(el => el.classList.remove('selected'));
-    element.classList.add('selected');
-    const radio = element.querySelector('input[type="radio"]');
-    if (radio) radio.checked = true;
-}
-
-function updateMdCheckoutFields() {
-    const deliveryType = document.querySelector('input[name="md-delivery-type"]:checked').value;
-    const paymentMethod = document.getElementById('md-payment-method').value;
-
-    document.getElementById('md-address-group').style.display = (deliveryType === 'delivery') ? 'block' : 'none';
-    document.getElementById('md-transfer-info').style.display = (paymentMethod === 'Transferencia') ? 'block' : 'none';
-    document.getElementById('md-cash-change-group').style.display = (deliveryType === 'delivery' && paymentMethod === 'Efectivo') ? 'block' : 'none';
-}
-
-function sendWhatsAppMenuDiarioOrder() {
-    const name = document.getElementById('md-client-name').value.trim();
-    if (!name) { alert('Por favor ingresá tu nombre y apellido.'); return; }
-
-    const deliveryType = document.querySelector('input[name="md-delivery-type"]:checked').value;
-    const address = document.getElementById('md-client-address').value.trim();
-    if (deliveryType === 'delivery' && !address) { alert('Por favor ingresá la dirección para delivery.'); return; }
-
-    const paymentMethod = document.getElementById('md-payment-method').value;
-    const cashAmount = document.getElementById('md-cash-amount').value.trim();
-    if (deliveryType === 'delivery' && paymentMethod === 'Efectivo' && !cashAmount) { alert('Por favor especificá con cuánto vas a pagar.'); return; }
-
-    const notes = document.getElementById('md-client-notes').value.trim();
-    
-    let chosenTitle = 'Opción 1';
-    let chosenDesc = menuDiario.opt1;
-    let chosenPrice = menuDiario.price1;
-
-    if (selectedMenuDiarioOption === 'opt2') {
-        chosenTitle = 'Opción 2'; chosenDesc = menuDiario.opt2; chosenPrice = menuDiario.price2;
-    } else if (selectedMenuDiarioOption === 'optVeg') {
-        chosenTitle = 'Menú Vegetariano'; chosenDesc = menuDiario.optVeg; chosenPrice = menuDiario.priceVeg;
+    if (selectedCompaniaView === nombre) {
+        selectedCompaniaView = updated[0] || null;
     }
-
-    const orderNum = Math.floor(1000 + Math.random() * 9000);
-
-    let text = `*PEDIDO MENÚ DEL DÍA #${orderNum} - SIETE SOLES*\n`;
-    text += `---------------------------------\n`;
-    text += `*Cliente:* ${name}\n`;
-    text += `*Modalidad:* ${deliveryType === 'delivery' ? `Delivery (+$${configOtros.deliveryCost.toLocaleString('es-AR')})` : 'Retiro en Local'}\n`;
-    if (deliveryType === 'delivery') text += `*Dirección:* ${address}\n`;
-    text += `*Pago:* ${paymentMethod}\n`;
-    if (deliveryType === 'delivery' && paymentMethod === 'Efectivo') text += `*Paga con:* ${cashAmount}\n`;
-    if (notes) text += `*Notas:* ${notes}\n`;
-    text += `---------------------------------\n`;
-    text += `*MENÚ ELEGIDO:*\n• *${chosenTitle}:* ${chosenDesc} (${chosenPrice > 0 ? `$${chosenPrice.toLocaleString('es-AR')}` : ''})\n`;
-    text += `---------------------------------\n`;
-
-    window.open(`https://wa.me/543464527827?text=${encodeURIComponent(text)}`, '_blank');
+    renderCompanyFiltersAndSelects();
+    renderCompaniasWorkspace();
+    renderPolizas();
 }
 
-function openAdminPanel() {
-    document.getElementById('admin-search-input').value = '';
-    renderAdminProductsList();
-    document.getElementById('admin-panel-modal').classList.add('open');
-}
+function getCompaniaStats(companiaName) {
+    const polizas = DB.getPolizas().filter(p => p.compania === companiaName);
+    const hoy = new Date();
+    hoy.setHours(0, 0, 0, 0);
+    const hace30Dias = new Date(hoy);
+    hace30Dias.setDate(hace30Dias.getDate() - 30);
 
-// Renderizado del Catálogo de Productos Ordenado Estrictamente según Requerimientos
-function renderAdminProductsList(filterText = '') {
-    const container = document.getElementById('admin-products-list');
-    container.innerHTML = '';
-    const query = filterText.toLowerCase().trim();
+    let vigentes = 0;
+    let anuladasUltimos30 = 0;
+    let anuladasTotal = 0;
 
-    const orderedCategories = Object.keys(categoryHeaders);
-    
-    const sortedProducts = [...dbProducts].sort((a, b) => {
-        let indexA = orderedCategories.indexOf(a.categoria);
-        let indexB = orderedCategories.indexOf(b.categoria);
-        if (indexA === -1) indexA = 999;
-        if (indexB === -1) indexB = 999;
-        return indexA - indexB;
-    });
-
-    sortedProducts.forEach((prod) => {
-        const index = dbProducts.findIndex(p => p.id === prod.id);
-        const catTitle = categoryHeaders[prod.categoria]?.title || prod.categoria;
-        if (query && !prod.nombre.toLowerCase().includes(query) && !catTitle.toLowerCase().includes(query)) return;
-
-        const isPizzaOrTarta = ['pizzas', 'tartas'].includes(prod.categoria);
-        const isMilanesa = prod.categoria === 'milanesas';
-        const isEmpanada = prod.categoria === 'empanadas';
-        const isBebidas = prod.categoria === 'bebidas';
-        const isAvailable = String(prod.disponible).toUpperCase() === 'TRUE';
-
-        let inputsHTML = '';
-        if (isPizzaOrTarta) {
-            inputsHTML = `
-                <div class="admin-prod-inputs multi-inputs">
-                    <div>
-                        <label style="font-size:0.65rem; color:var(--text-muted); display:block;">Nombre / Gusto</label>
-                        <input type="text" id="admin-name-${index}" value="${prod.nombre}" oninput="isProductsPanelChanged = true">
-                    </div>
-                    <div>
-                        <label style="font-size:0.65rem; color:var(--text-muted); display:block;">${prod.categoria === 'pizzas' ? 'Precio 1/2' : 'Precio 1 Porción'}</label>
-                        <input type="number" id="admin-price-${index}" value="${prod.precio}" oninput="isProductsPanelChanged = true">
-                    </div>
-                    <div>
-                        <label style="font-size:0.65rem; color:var(--text-muted); display:block;">${prod.categoria === 'pizzas' ? 'Precio Entera' : 'Precio 2 Porciones'}</label>
-                        <input type="number" id="admin-price-sec-${index}" value="${prod.precio_secundario || 0}" oninput="isProductsPanelChanged = true">
-                    </div>
-                </div>
-            `;
-        } else if (isMilanesa) {
-            inputsHTML = `
-                <div class="admin-prod-inputs multi-inputs">
-                    <div>
-                        <label style="font-size:0.65rem; color:var(--text-muted); display:block;">Nombre / Variedad</label>
-                        <input type="text" id="admin-name-${index}" value="${prod.nombre}" oninput="isProductsPanelChanged = true">
-                    </div>
-                    <div>
-                        <label style="font-size:0.65rem; color:var(--text-muted); display:block;">Precio Pollo ($)</label>
-                        <input type="number" id="admin-price-${index}" value="${prod.precio}" oninput="isProductsPanelChanged = true">
-                    </div>
-                    <div>
-                        <label style="font-size:0.65rem; color:var(--text-muted); display:block;">Precio Carne ($)</label>
-                        <input type="number" id="admin-price-sec-${index}" value="${prod.precio_secundario || prod.precio || 0}" oninput="isProductsPanelChanged = true">
-                    </div>
-                </div>
-            `;
-        } else if (isEmpanada) {
-            inputsHTML = `
-                <div class="admin-prod-inputs multi-inputs">
-                    <div>
-                        <label style="font-size:0.65rem; color:var(--text-muted); display:block;">Gusto</label>
-                        <input type="text" id="admin-name-${index}" value="${prod.nombre}" oninput="isProductsPanelChanged = true">
-                    </div>
-                    <div>
-                        <label style="font-size:0.65rem; color:var(--text-muted); display:block;">Precio Unidad ($)</label>
-                        <input type="number" id="admin-price-${index}" value="${prod.precio}" oninput="isProductsPanelChanged = true">
-                    </div>
-                    <div>
-                        <label style="font-size:0.65rem; color:var(--text-muted); display:block;">Precio Docena ($)</label>
-                        <input type="number" id="admin-price-sec-${index}" value="${prod.precio_secundario || 0}" oninput="isProductsPanelChanged = true">
-                    </div>
-                </div>
-            `;
-        } else if (isBebidas) {
-            inputsHTML = `
-                <div class="admin-prod-inputs multi-inputs">
-                    <div>
-                        <label style="font-size:0.65rem; color:var(--text-muted); display:block;">Nombre / Gusto</label>
-                        <input type="text" id="admin-name-${index}" value="${prod.nombre}" oninput="isProductsPanelChanged = true">
-                    </div>
-                    <div>
-                        <label style="font-size:0.65rem; color:var(--text-muted); display:block;">Tipo</label>
-                        <select id="admin-subtipo-${index}" onchange="isProductsPanelChanged = true">
-                            <option value="bebida" ${prod.subtipo === 'bebida' ? 'selected' : ''}>Bebida</option>
-                            <option value="postre" ${prod.subtipo === 'postre' ? 'selected' : ''}>Postre</option>
-                        </select>
-                    </div>
-                    <div>
-                        <label style="font-size:0.65rem; color:var(--text-muted); display:block;">Precio ($)</label>
-                        <input type="number" id="admin-price-${index}" value="${prod.precio}" oninput="isProductsPanelChanged = true">
-                    </div>
-                </div>
-            `;
+    polizas.forEach(p => {
+        if (p.estado === "ANULADA") {
+            anuladasTotal++;
+            const fAnul = p.fechaAnulacion || p.finVigencia || "";
+            if (fAnul) {
+                const parts = fAnul.split("-").map(Number);
+                if (parts.length === 3) {
+                    const dAnul = new Date(parts[0], parts[1] - 1, parts[2]);
+                    if (dAnul >= hace30Dias && dAnul <= new Date(hoy.getTime() + 86400000)) {
+                        anuladasUltimos30++;
+                    }
+                }
+            }
         } else {
-            inputsHTML = `
-                <div class="admin-prod-inputs">
-                    <div>
-                        <label style="font-size:0.65rem; color:var(--text-muted); display:block;">Nombre / Gusto / Variedad</label>
-                        <input type="text" id="admin-name-${index}" value="${prod.nombre}" oninput="isProductsPanelChanged = true">
-                    </div>
-                    <div>
-                        <label style="font-size:0.65rem; color:var(--text-muted); display:block;">Precio ($)</label>
-                        <input type="number" id="admin-price-${index}" value="${prod.precio}" oninput="isProductsPanelChanged = true">
-                    </div>
-                </div>
-            `;
-        }
-
-        container.innerHTML += `
-            <div class="admin-prod-card ${!isAvailable ? 'disabled-prod' : ''}">
-                <div class="admin-prod-header">
-                    <span class="admin-prod-cat">${catTitle}</span>
-                    <span class="status-tag">${isAvailable ? 'Visible' : 'Oculto'}</span>
-                </div>
-                ${inputsHTML}
-                <div class="admin-card-actions">
-                    <button class="btn-save-prod" onclick="saveProductChanges(${index})"><i class="fa-solid fa-floppy-disk"></i> Guardar</button>
-                    <button class="btn-toggle-prod" onclick="toggleProductAvailability(${index})">${isAvailable ? 'Ocultar' : 'Mostrar'}</button>
-                    <button class="btn-delete-prod" onclick="confirmDeleteProduct(${index})"><i class="fa-solid fa-trash"></i></button>
-                </div>
-            </div>
-        `;
-    });
-}
-
-function filterAdminProducts() {
-    renderAdminProductsList(document.getElementById('admin-search-input').value);
-}
-
-function saveProductChanges(index) {
-    const prod = dbProducts[index];
-    const name = document.getElementById(`admin-name-${index}`).value;
-    const price = document.getElementById(`admin-price-${index}`).value;
-    const updatedData = { ...prod, nombre: name, precio: price };
-
-    if (['pizzas', 'empanadas', 'tartas', 'milanesas'].includes(prod.categoria)) {
-        const secInput = document.getElementById(`admin-price-sec-${index}`);
-        if (secInput) updatedData.precio_secundario = secInput.value;
-    }
-
-    if (prod.categoria === 'bebidas') {
-        const subtipoInput = document.getElementById(`admin-subtipo-${index}`);
-        if (subtipoInput) updatedData.subtipo = subtipoInput.value;
-    }
-
-    db.ref(`Productos/${prod.id}`).update(updatedData).then(() => {
-        showToast(`Producto "${name}" actualizado correctamente`);
-    });
-}
-
-function toggleProductAvailability(index) {
-    const prod = dbProducts[index];
-    const isCurrentlyAvailable = String(prod.disponible).toUpperCase() === 'TRUE';
-    db.ref(`Productos/${prod.id}/disponible`).set(isCurrentlyAvailable ? 'FALSE' : 'TRUE').then(() => {
-        showToast(`Visibilidad de "${prod.nombre}" actualizada`);
-    });
-}
-
-function confirmDeleteProduct(index) {
-    pendingDeleteIndex = index;
-    const prod = dbProducts[index];
-    document.getElementById('delete-modal-text').innerText = `¿Estás seguro de que querés eliminar permanentemente el producto "${prod.nombre}"? Esta acción no se puede deshacer.`;
-    document.getElementById('confirm-delete-modal').classList.add('open');
-}
-
-function closeDeleteModal() {
-    document.getElementById('confirm-delete-modal').classList.remove('open');
-    pendingDeleteIndex = null;
-}
-
-function executeProductDeletion() {
-    if (pendingDeleteIndex !== null && dbProducts[pendingDeleteIndex]) {
-        const prod = dbProducts[pendingDeleteIndex];
-        db.ref(`Productos/${prod.id}`).remove().then(() => {
-            closeDeleteModal();
-            showToast(`Producto "${prod.nombre}" eliminado`);
-        });
-    }
-}
-
-function openAddProductModal() {
-    document.getElementById('new-prod-name').value = '';
-    document.getElementById('new-prod-price').value = '';
-    toggleCategoryPriceFields();
-    document.getElementById('add-product-modal').classList.add('open');
-}
-
-function closeAddProductModal() {
-    document.getElementById('add-product-modal').classList.remove('open');
-}
-
-function toggleCategoryPriceFields() {
-    const cat = document.getElementById('new-prod-category').value;
-    document.getElementById('standard-price-group').style.display = 'none';
-    document.getElementById('pizza-prices-group').style.display = 'none';
-    document.getElementById('milanesa-prices-group').style.display = 'none';
-    document.getElementById('empanada-prices-group').style.display = 'none';
-    document.getElementById('tarta-prices-group').style.display = 'none';
-    document.getElementById('bebida-subtipo-group').style.display = 'none';
-
-    if (cat === 'pizzas') document.getElementById('pizza-prices-group').style.display = 'block';
-    else if (cat === 'milanesas') document.getElementById('milanesa-prices-group').style.display = 'block';
-    else if (cat === 'empanadas') document.getElementById('empanada-prices-group').style.display = 'block';
-    else if (cat === 'tartas') document.getElementById('tarta-prices-group').style.display = 'block';
-    else {
-        document.getElementById('standard-price-group').style.display = 'block';
-        if (cat === 'bebidas') document.getElementById('bebida-subtipo-group').style.display = 'block';
-    }
-}
-
-function saveNewProduct() {
-    const category = document.getElementById('new-prod-category').value;
-    const name = document.getElementById('new-prod-name').value.trim();
-
-    if (!name) { alert('Ingresá el nombre del producto.'); return; }
-
-    const prodId = `prod_${Date.now()}`;
-    let newProd = { id: prodId, categoria: category, nombre: name, disponible: 'TRUE' };
-
-    if (category === 'pizzas') {
-        newProd.precio = document.getElementById('new-prod-price-half').value || 0;
-        newProd.precio_secundario = document.getElementById('new-prod-price-full').value || 0;
-    } else if (category === 'milanesas') {
-        const pPollo = document.getElementById('new-prod-price-mila-pollo').value || 0;
-        const pTernera = document.getElementById('new-prod-price-mila-ternera').value || 0;
-        newProd.precio = pPollo;
-        newProd.precio_secundario = pTernera;
-    } else if (category === 'empanadas') {
-        newProd.precio = document.getElementById('new-prod-price-emp-unit').value || 0;
-        newProd.precio_secundario = document.getElementById('new-prod-price-emp-dozen').value || 0;
-    } else if (category === 'tartas') {
-        newProd.precio = document.getElementById('new-prod-price-tarta-p1').value || 0;
-        newProd.precio_secundario = document.getElementById('new-prod-price-tarta-p2').value || 0;
-    } else {
-        newProd.precio = document.getElementById('new-prod-price').value || 0;
-        if (category === 'bebidas') {
-            newProd.subtipo = document.getElementById('new-prod-subtipo').value || 'bebida';
-        }
-    }
-
-    db.ref(`Productos/${prodId}`).set(newProd).then(() => {
-        closeAddProductModal();
-        showToast("Nuevo producto agregado");
-    });
-}
-
-function renderCategoryPills() {
-    const pillsContainer = document.getElementById('category-pills');
-    pillsContainer.innerHTML = `<button class="pill-btn active" onclick="filterCategory('all', this)">Menú Completo</button>`;
-
-    Object.keys(categoryHeaders).forEach(catKey => {
-        pillsContainer.innerHTML += `<button class="pill-btn" onclick="filterCategory('${catKey}', this)">${categoryHeaders[catKey].title}</button>`;
-    });
-}
-
-function filterCategory(catKey, element) {
-    document.querySelectorAll('.pill-btn').forEach(btn => btn.classList.remove('active'));
-    if (element) element.classList.add('active');
-
-    const sections = document.querySelectorAll('.category-section');
-    sections.forEach(sec => {
-        sec.style.display = (catKey === 'all' || sec.id === `section-${catKey}`) ? 'block' : 'none';
-    });
-
-    if (catKey !== 'all') {
-        const secEl = document.getElementById(`section-${catKey}`);
-        if (secEl) secEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }
-}
-
-function renderMenu() {
-    const container = document.getElementById('menu-container');
-    if (!container) return;
-    container.innerHTML = '';
-
-    Object.keys(categoryHeaders).forEach(catKey => {
-        const catInfo = categoryHeaders[catKey];
-        const sectionHTML = document.createElement('section');
-        sectionHTML.className = 'category-section';
-        sectionHTML.id = `section-${catKey}`;
-
-        sectionHTML.innerHTML = `
-            <div class="category-cover">
-                <img src="${defaultImages[catKey]}" alt="${catInfo.title}" class="cover-img">
-                <div class="cover-overlay">
-                    <h2>${catInfo.title}</h2>
-                </div>
-            </div>
-            <div class="products-grid" id="grid-${catKey}"></div>
-        `;
-
-        container.appendChild(sectionHTML);
-        const gridContainer = sectionHTML.querySelector(`#grid-${catKey}`);
-
-        if (catKey === 'pizzas' && pizzaFlavors.length > 0) renderPizzasCardGrouped(gridContainer);
-        else if (catKey === 'empanadas' && empanadaFlavors.length > 0) renderEmpanadasCard(gridContainer);
-        else if (catKey === 'tartas' && tartaFlavors.length > 0) renderTartasCard(gridContainer);
-        else if (catKey === 'sandwichs' && sandwichsClasicos.length > 0) renderSandwichsClasicosCard(gridContainer);
-        else if (catKey === 'sandwichs-esp' && sandwichsEspeciales.length > 0) renderSandwichsEspecialesCard(gridContainer);
-        else if (catKey === 'gratinados' && gratinadosList.length > 0) renderGratinadosCard(gridContainer);
-        else if (catKey === 'milanesas' && milanesasList.length > 0) renderMilanesasCard(gridContainer);
-        else if (catKey === 'pastas' && pastasList.length > 0) renderPastasCard(gridContainer);
-        else if (catKey === 'lomo' && lomoList.length > 0) renderLomoCards(gridContainer);
-        else if (catKey === 'pollo' && polloList.length > 0) renderPolloCards(gridContainer);
-        else if (catKey === 'papas') renderPapasCards(gridContainer);
-        else if (catKey === 'tortillas') renderTortillasCards(gridContainer);
-        else if (catKey === 'omelette') renderOmeletteCards(gridContainer);
-        else if (catKey === 'ensaladas') renderEnsaladasCard(gridContainer);
-        else if (catKey === 'bebidas') renderBebidasCards(gridContainer);
-    });
-}
-
-function renderPizzasCardGrouped(container) {
-    container.innerHTML = `
-        <div class="product-card">
-            <div class="step-wrapper">
-                <span class="step-label">1. Variedad:</span>
-                <div class="flavor-grid">
-                    ${pizzaFlavors.map((p, idx) => `
-                        <button class="flavor-bubble ${idx === 0 ? 'selected' : ''}" onclick="selectPizzaFlavor(${idx}, this)">
-                            Pizza ${p.name}
-                        </button>
-                    `).join('')}
-                </div>
-            </div>
-
-            <div class="step-wrapper">
-                <span class="step-label">2. Tamaño:</span>
-                <div class="variant-pills">
-                    <button class="variant-btn selected" id="pizza-btn-half" onclick="selectPizzaSize('half', this)">½ Pizza</button>
-                    <button class="variant-btn" id="pizza-btn-full" onclick="selectPizzaSize('full', this)">Pizza Entera</button>
-                </div>
-            </div>
-
-            <div class="product-bottom">
-                <div class="price-box">
-                    <span class="price-label">Precio</span>
-                    <span class="price" id="pizza-price-display">$0</span>
-                </div>
-                <button class="btn-add" onclick="addPizzaToCartGrouped(this)">Agregar</button>
-            </div>
-        </div>
-    `;
-    selectedPizzaIdx = 0;
-    selectedPizzaSize = 'half';
-    updatePizzaPriceDisplay();
-}
-
-function selectPizzaFlavor(idx, btn) {
-    selectedPizzaIdx = idx;
-    btn.parentElement.querySelectorAll('.flavor-bubble').forEach(b => b.classList.remove('selected'));
-    btn.classList.add('selected');
-    updatePizzaPriceDisplay();
-}
-
-function selectPizzaSize(size, btn) {
-    selectedPizzaSize = size;
-    btn.parentElement.querySelectorAll('.variant-btn').forEach(b => b.classList.remove('selected'));
-    btn.classList.add('selected');
-    updatePizzaPriceDisplay();
-}
-
-function updatePizzaPriceDisplay() {
-    const pizza = pizzaFlavors[selectedPizzaIdx];
-    if (!pizza) return;
-    const price = selectedPizzaSize === 'half' ? pizza.halfPrice : pizza.fullPrice;
-
-    const btnHalf = document.getElementById('pizza-btn-half');
-    const btnFull = document.getElementById('pizza-btn-full');
-
-    if (btnHalf && btnFull) {
-        btnHalf.innerText = `½ Pizza ($${pizza.halfPrice.toLocaleString('es-AR')})`;
-        btnFull.innerText = `Pizza Entera ($${pizza.fullPrice.toLocaleString('es-AR')})`;
-    }
-
-    document.getElementById('pizza-price-display').innerText = `$${price.toLocaleString('es-AR')}`;
-}
-
-function addPizzaToCartGrouped(btn) {
-    const pizza = pizzaFlavors[selectedPizzaIdx];
-    const price = selectedPizzaSize === 'half' ? pizza.halfPrice : pizza.fullPrice;
-    const sizeText = selectedPizzaSize === 'half' ? '½ Pizza' : 'Pizza Entera';
-
-    addToCart({
-        id: `pizza-${selectedPizzaIdx}-${selectedPizzaSize}`,
-        name: `Pizza ${pizza.name} (${sizeText})`,
-        price
-    }, btn);
-}
-
-function renderEmpanadasCard(container) {
-    const basePriceItem = dbProducts.find(p => p.categoria === 'empanadas' && String(p.disponible).toUpperCase() === 'TRUE');
-    const unitPrice = basePriceItem ? (parseInt(basePriceItem.precio) || 2500) : 2500;
-    const dozenPrice = basePriceItem ? (parseInt(basePriceItem.precio_secundario) || 27000) : 27000;
-
-    container.innerHTML = `
-        <div class="product-card">
-            <div class="step-wrapper">
-                <span class="step-label">1. Gusto:</span>
-                <div class="flavor-grid">
-                    ${empanadaFlavors.map((f, idx) => `
-                        <button class="flavor-bubble ${idx === 0 ? 'selected' : ''}" onclick="selectEmpanadaFlavor('${f}', this)">${f}</button>
-                    `).join('')}
-                </div>
-            </div>
-
-            <div class="step-wrapper">
-                <span class="step-label">2. Cantidad:</span>
-                <div class="variant-pills">
-                    <button class="variant-btn selected" onclick="selectEmpanadaQty('1', ${unitPrice}, this)">1 Unid ($${unitPrice.toLocaleString('es-AR')})</button>
-                    <button class="variant-btn" onclick="selectEmpanadaQty('2', ${unitPrice * 2}, this)">2 Unid ($${(unitPrice * 2).toLocaleString('es-AR')})</button>
-                    <button class="variant-btn" onclick="selectEmpanadaQty('12', ${dozenPrice}, this)">1 Docena ($${dozenPrice.toLocaleString('es-AR')})</button>
-                </div>
-            </div>
-
-            <div class="product-bottom">
-                <div class="price-box">
-                    <span class="price-label">Precio</span>
-                    <span class="price" id="emp-price-display">$${unitPrice.toLocaleString('es-AR')}</span>
-                </div>
-                <button class="btn-add" onclick="addEmpanadaToCart(this)">Agregar</button>
-            </div>
-        </div>
-    `;
-    selectedEmpanadaFlavor = empanadaFlavors[0];
-    selectedEmpanadaQty = "1";
-}
-
-function selectEmpanadaFlavor(flavor, btn) {
-    selectedEmpanadaFlavor = flavor;
-    btn.parentElement.querySelectorAll('.flavor-bubble').forEach(b => b.classList.remove('selected'));
-    btn.classList.add('selected');
-}
-
-function selectEmpanadaQty(qty, price, btn) {
-    selectedEmpanadaQty = qty;
-    btn.parentElement.querySelectorAll('.variant-btn').forEach(b => b.classList.remove('selected'));
-    btn.classList.add('selected');
-    document.getElementById('emp-price-display').innerText = `$${price.toLocaleString('es-AR')}`;
-}
-
-function addEmpanadaToCart(btn) {
-    const basePriceItem = dbProducts.find(p => p.categoria === 'empanadas' && String(p.disponible).toUpperCase() === 'TRUE');
-    const unitPrice = basePriceItem ? (parseInt(basePriceItem.precio) || 2500) : 2500;
-    const dozenPrice = basePriceItem ? (parseInt(basePriceItem.precio_secundario) || 27000) : 27000;
-
-    const priceMap = { "1": unitPrice, "2": unitPrice * 2, "12": dozenPrice };
-    const qtyText = selectedEmpanadaQty === "12" ? "1 Docena" : `${selectedEmpanadaQty} Unid.`;
-    const price = priceMap[selectedEmpanadaQty];
-
-    addToCart({
-        id: `emp-${selectedEmpanadaFlavor}-${selectedEmpanadaQty}`,
-        name: `Empanada (${selectedEmpanadaFlavor} - ${qtyText})`,
-        price
-    }, btn);
-}
-
-function renderTartasCard(container) {
-    container.innerHTML = `
-        <div class="product-card">
-            <div class="step-wrapper">
-                <span class="step-label">1. Gusto:</span>
-                <div class="flavor-grid">
-                    ${tartaFlavors.map((t, idx) => `
-                        <button class="flavor-bubble ${idx === 0 ? 'selected' : ''}" onclick="selectTartaFlavor(${idx}, this)">Tarta de ${t.name}</button>
-                    `).join('')}
-                </div>
-            </div>
-
-            <div class="step-wrapper">
-                <span class="step-label">2. Porciones:</span>
-                <div class="variant-pills">
-                    <button class="variant-btn selected" id="tarta-btn-p1" onclick="selectTartaPortions('1', this)">1 Porción</button>
-                    <button class="variant-btn" id="tarta-btn-p2" onclick="selectTartaPortions('2', this)">2 Porciones</button>
-                </div>
-            </div>
-
-            <div class="product-bottom">
-                <div class="price-box">
-                    <span class="price-label">Precio</span>
-                    <span class="price" id="tarta-price-display">$0</span>
-                </div>
-                <button class="btn-add" onclick="addTartaToCart(this)">Agregar</button>
-            </div>
-        </div>
-    `;
-    selectedTartaFlavorIdx = 0;
-    selectedTartaPortion = "1";
-    updateTartaPriceDisplay();
-}
-
-function selectTartaFlavor(idx, btn) {
-    selectedTartaFlavorIdx = idx;
-    btn.parentElement.querySelectorAll('.flavor-bubble').forEach(b => b.classList.remove('selected'));
-    btn.classList.add('selected');
-    updateTartaPriceDisplay();
-}
-
-function selectTartaPortions(portion, btn) {
-    selectedTartaPortion = portion;
-    btn.parentElement.querySelectorAll('.variant-btn').forEach(b => b.classList.remove('selected'));
-    btn.classList.add('selected');
-    updateTartaPriceDisplay();
-}
-
-function updateTartaPriceDisplay() {
-    const tarta = tartaFlavors[selectedTartaFlavorIdx];
-    if (!tarta) return;
-
-    const price = selectedTartaPortion === '1' ? tarta.price1 : tarta.price2;
-
-    const btnP1 = document.getElementById('tarta-btn-p1');
-    const btnP2 = document.getElementById('tarta-btn-p2');
-
-    if (btnP1 && btnP2) {
-        btnP1.innerText = `1 Porción ($${tarta.price1.toLocaleString('es-AR')})`;
-        btnP2.innerText = `2 Porciones ($${tarta.price2.toLocaleString('es-AR')})`;
-    }
-
-    document.getElementById('tarta-price-display').innerText = `$${price.toLocaleString('es-AR')}`;
-}
-
-function addTartaToCart(btn) {
-    const tarta = tartaFlavors[selectedTartaFlavorIdx];
-    const price = selectedTartaPortion === '1' ? tarta.price1 : tarta.price2;
-
-    addToCart({
-        id: `tarta-${tarta.name}-${selectedTartaPortion}`,
-        name: `Tarta de ${tarta.name} (${selectedTartaPortion} ${selectedTartaPortion === '1' ? 'porción' : 'porciones'})`,
-        price
-    }, btn);
-}
-
-function renderSandwichsClasicosCard(container) {
-    container.innerHTML = `
-        <div class="product-card">
-            <div class="step-wrapper">
-                <span class="step-label">Variedad:</span>
-                <div class="flavor-grid">
-                    ${sandwichsClasicos.map((sw, idx) => `
-                        <button class="flavor-bubble ${idx === 0 ? 'selected' : ''}" onclick="selectSwClasico(${idx}, this)">
-                            ${sw.name}
-                        </button>
-                    `).join('')}
-                </div>
-            </div>
-
-            <div class="product-bottom">
-                <div class="price-box">
-                    <span class="price-label">Precio</span>
-                    <span class="price" id="sw-clasico-price">$${sandwichsClasicos[0].price.toLocaleString('es-AR')}</span>
-                </div>
-                <button class="btn-add" onclick="addSwClasicoToCart(this)">Agregar</button>
-            </div>
-        </div>
-    `;
-    selectedSwClasicoIdx = 0;
-}
-
-function selectSwClasico(idx, btn) {
-    selectedSwClasicoIdx = idx;
-    btn.parentElement.querySelectorAll('.flavor-bubble').forEach(b => b.classList.remove('selected'));
-    btn.classList.add('selected');
-    document.getElementById('sw-clasico-price').innerText = `$${sandwichsClasicos[idx].price.toLocaleString('es-AR')}`;
-}
-
-function addSwClasicoToCart(btn) {
-    const item = sandwichsClasicos[selectedSwClasicoIdx];
-    if (item.name === 'Tostado o Carlito') {
-        pendingSwBtnElement = btn;
-        document.getElementById('tostado-carlito-modal').classList.add('open');
-    } else {
-        addToCart({ id: `sw-c-${item.id}`, name: item.name, price: item.price }, btn);
-    }
-}
-
-function confirmTostadoCarlitoChoice(choice) {
-    const item = sandwichsClasicos[selectedSwClasicoIdx];
-    addToCart({ id: `sw-c-${item.id}-${choice}`, name: choice, price: item.price }, pendingSwBtnElement);
-    closeTostadoCarlitoModal();
-}
-
-function closeTostadoCarlitoModal() {
-    document.getElementById('tostado-carlito-modal').classList.remove('open');
-    pendingSwBtnElement = null;
-}
-
-function renderSandwichsEspecialesCard(container) {
-    container.innerHTML = `
-        <div class="product-card">
-            <div class="step-wrapper">
-                <span class="step-label">Variedad:</span>
-                <div class="flavor-grid">
-                    ${sandwichsEspeciales.map((sw, idx) => `
-                        <button class="flavor-bubble ${idx === 0 ? 'selected' : ''}" onclick="selectSwEspecial(${idx}, this)">
-                            ${sw.name}
-                        </button>
-                    `).join('')}
-                </div>
-            </div>
-
-            <div class="product-bottom">
-                <div class="price-box">
-                    <span class="price-label">Precio</span>
-                    <span class="price" id="sw-esp-price">$${sandwichsEspeciales[0].price.toLocaleString('es-AR')}</span>
-                </div>
-                <button class="btn-add" onclick="addSwEspecialToCart(this)">Agregar</button>
-            </div>
-        </div>
-    `;
-    selectedSwEspIdx = 0;
-}
-
-function selectSwEspecial(idx, btn) {
-    selectedSwEspIdx = idx;
-    btn.parentElement.querySelectorAll('.flavor-bubble').forEach(b => b.classList.remove('selected'));
-    btn.classList.add('selected');
-    document.getElementById('sw-esp-price').innerText = `$${sandwichsEspeciales[idx].price.toLocaleString('es-AR')}`;
-}
-
-function addSwEspecialToCart(btn) {
-    const item = sandwichsEspeciales[selectedSwEspIdx];
-    addToCart({ id: `sw-e-${item.id}`, name: item.name, price: item.price }, btn);
-}
-
-function renderGratinadosCard(container) {
-    container.innerHTML = `
-        <div class="product-card">
-            <div class="step-wrapper">
-                <span class="step-label">Variedad:</span>
-                <div class="flavor-grid">
-                    ${gratinadosList.map((g, idx) => `
-                        <button class="flavor-bubble ${idx === 0 ? 'selected' : ''}" onclick="selectGratinado(${idx}, this)">
-                            ${g.name}
-                        </button>
-                    `).join('')}
-                </div>
-            </div>
-
-            <div class="product-bottom">
-                <div class="price-box">
-                    <span class="price-label">Precio</span>
-                    <span class="price" id="gratinado-price">$${gratinadosList[0].price.toLocaleString('es-AR')}</span>
-                </div>
-                <button class="btn-add" onclick="addGratinadoToCart(this)">Agregar</button>
-            </div>
-        </div>
-    `;
-    selectedGratinadoIdx = 0;
-}
-
-function selectGratinado(idx, btn) {
-    selectedGratinadoIdx = idx;
-    btn.parentElement.querySelectorAll('.flavor-bubble').forEach(b => b.classList.remove('selected'));
-    btn.classList.add('selected');
-    document.getElementById('gratinado-price').innerText = `$${gratinadosList[idx].price.toLocaleString('es-AR')}`;
-}
-
-function addGratinadoToCart(btn) {
-    const item = gratinadosList[selectedGratinadoIdx];
-    addToCart({ id: `grat-${item.id}`, name: item.name, price: item.price }, btn);
-}
-
-function renderMilanesasCard(container) {
-    container.innerHTML = `
-        <div class="product-card">
-            <div class="step-wrapper">
-                <span class="step-label">1. Variedad:</span>
-                <div class="flavor-grid">
-                    ${milanesasList.map((m, idx) => `
-                        <button class="flavor-bubble ${idx === 0 ? 'selected' : ''}" onclick="selectMilanesa(${idx}, this)">
-                            ${m.name}
-                        </button>
-                    `).join('')}
-                </div>
-            </div>
-
-            <div class="step-wrapper">
-                <div class="option-field">
-                    <label class="step-label">2. Carne:</label>
-                    <select id="mila-carne-type" onchange="updateMilanesaPriceDisplay()">
-                        <option value="Pollo">Pollo</option>
-                        <option value="Carne">Carne</option>
-                    </select>
-                </div>
-                <div class="option-field" style="margin-top: 8px;">
-                    <label class="step-label">3. Guarnición:</label>
-                    <select id="mila-guarnicion-side">
-                        <option value="Papas Fritas">Papas Fritas</option>
-                        <option value="Ensalada">Ensalada</option>
-                    </select>
-                </div>
-            </div>
-
-            <div class="product-bottom">
-                <div class="price-box">
-                    <span class="price-label">Precio</span>
-                    <span class="price" id="mila-price-display">$0</span>
-                </div>
-                <button class="btn-add" onclick="addMilanesaCardToCart(this)">Agregar</button>
-            </div>
-        </div>
-    `;
-    selectedMilaIdx = 0;
-    updateMilanesaPriceDisplay();
-}
-
-function selectMilanesa(idx, btn) {
-    selectedMilaIdx = idx;
-    btn.parentElement.querySelectorAll('.flavor-bubble').forEach(b => b.classList.remove('selected'));
-    btn.classList.add('selected');
-    updateMilanesaPriceDisplay();
-}
-
-function updateMilanesaPriceDisplay() {
-    const item = milanesasList[selectedMilaIdx];
-    if (!item) return;
-    const carneType = document.getElementById('mila-carne-type')?.value || 'Pollo';
-    const finalPrice = carneType === 'Carne' ? item.priceTernera : item.pricePollo;
-    document.getElementById('mila-price-display').innerText = `$${finalPrice.toLocaleString('es-AR')}`;
-}
-
-function addMilanesaCardToCart(btn) {
-    const item = milanesasList[selectedMilaIdx];
-    const carne = document.getElementById('mila-carne-type').value;
-    const side = document.getElementById('mila-guarnicion-side').value;
-    const finalPrice = carne === 'Carne' ? item.priceTernera : item.pricePollo;
-
-    addToCart({
-        id: `mila-${item.id}-${carne}-${side}-${Date.now()}`,
-        name: `${item.name} (${carne})`,
-        details: `Guarnición: ${side}`,
-        isMilaEnsalada: (side === 'Ensalada'),
-        saladChoice: '',
-        price: finalPrice
-    }, btn);
-}
-
-function renderPastasCard(container) {
-    container.innerHTML = `
-        <div class="product-card">
-            <div class="step-wrapper">
-                <span class="step-label">1. Variedad:</span>
-                <div class="flavor-grid">
-                    ${pastasList.map((p, idx) => `
-                        <button class="flavor-bubble ${idx === 0 ? 'selected' : ''}" onclick="selectPasta(${idx}, this)">
-                            ${p.name}
-                        </button>
-                    `).join('')}
-                </div>
-            </div>
-
-            <div class="step-wrapper">
-                <div class="option-field">
-                    <label class="step-label">2. Salsa / Acompañamiento:</label>
-                    <select id="pasta-salsa-select" onchange="updatePastaCardPrice()">
-                        <option value="Salsa Común / Crema / Tuco" data-extra="0">Salsa Común / Crema / Tuco</option>
-                        <option value="Salsa Boloñesa" data-extra="2000">Salsa Boloñesa (+ $2.000)</option>
-                        <option value="Estofado" data-extra="2900">Estofado (+ $2.900)</option>
-                    </select>
-                </div>
-            </div>
-
-            <div class="product-bottom">
-                <div class="price-box">
-                    <span class="price-label">Precio</span>
-                    <span class="price" id="pasta-card-price">$${pastasList[0].price.toLocaleString('es-AR')}</span>
-                </div>
-                <button class="btn-add" onclick="addPastaCardToCart(this)">Agregar</button>
-            </div>
-        </div>
-    `;
-    selectedPastaIdx = 0;
-}
-
-function selectPasta(idx, btn) {
-    selectedPastaIdx = idx;
-    btn.parentElement.querySelectorAll('.flavor-bubble').forEach(b => b.classList.remove('selected'));
-    btn.classList.add('selected');
-    updatePastaCardPrice();
-}
-
-function updatePastaCardPrice() {
-    const item = pastasList[selectedPastaIdx];
-    const select = document.getElementById('pasta-salsa-select');
-    const extra = parseInt(select.options[select.selectedIndex].getAttribute('data-extra'));
-    document.getElementById('pasta-card-price').innerText = `$${(item.price + extra).toLocaleString('es-AR')}`;
-}
-
-function addPastaCardToCart(btn) {
-    const item = pastasList[selectedPastaIdx];
-    const select = document.getElementById('pasta-salsa-select');
-    const sauce = select.value;
-    const extra = parseInt(select.options[select.selectedIndex].getAttribute('data-extra'));
-    const price = item.price + extra;
-    const isCommonSauce = (sauce === "Salsa Común / Crema / Tuco");
-
-    addToCart({
-        id: `pasta-${item.id}-${Date.now()}`,
-        name: `${item.name}`,
-        details: isCommonSauce ? 'Salsa Común' : `Salsa: ${sauce}`,
-        isPastaComun: isCommonSauce,
-        sauceOption: isCommonSauce ? 'Tuco' : sauce,
-        price
-    }, btn);
-}
-
-function renderLomoCards(container) {
-    container.innerHTML = `
-        <div class="product-card">
-            <div class="step-wrapper">
-                <div class="option-field">
-                    <label class="step-label">Preparación / Variedad de Lomo:</label>
-                    <select id="lomo-select" onchange="updateLomoPrice()">
-                        ${lomoList.map((item, idx) => `<option value="${idx}">Lomo ${item.name} - $${item.price.toLocaleString('es-AR')}</option>`).join('')}
-                    </select>
-                </div>
-            </div>
-            <div class="product-bottom">
-                <div class="price-box">
-                    <span class="price-label">Precio</span>
-                    <span class="price" id="lomo-price-display">$${lomoList[0].price.toLocaleString('es-AR')}</span>
-                </div>
-                <button class="btn-add" onclick="addLomoToCart(this)">Agregar</button>
-            </div>
-        </div>
-    `;
-    selectedLomoIdx = 0;
-}
-
-function updateLomoPrice() {
-    const idx = document.getElementById('lomo-select').value;
-    selectedLomoIdx = idx;
-    document.getElementById('lomo-price-display').innerText = `$${lomoList[idx].price.toLocaleString('es-AR')}`;
-}
-
-function addLomoToCart(btn) {
-    const item = lomoList[selectedLomoIdx];
-    addToCart({ id: `lomo-${item.id}`, name: `Lomo ${item.name}`, price: item.price }, btn);
-}
-
-function renderPolloCards(container) {
-    container.innerHTML = `
-        <div class="product-card">
-            <div class="step-wrapper">
-                <div class="option-field">
-                    <label class="step-label">Preparación / Variedad de Pollo:</label>
-                    <select id="pollo-select" onchange="updatePolloPrice()">
-                        ${polloList.map((item, idx) => `<option value="${idx}">Pollo ${item.name} - $${item.price.toLocaleString('es-AR')}</option>`).join('')}
-                    </select>
-                </div>
-            </div>
-            <div class="product-bottom">
-                <div class="price-box">
-                    <span class="price-label">Precio</span>
-                    <span class="price" id="pollo-price-display">$${polloList[0].price.toLocaleString('es-AR')}</span>
-                </div>
-                <button class="btn-add" onclick="addPolloToCart(this)">Agregar</button>
-            </div>
-        </div>
-    `;
-    selectedPolloIdx = 0;
-}
-
-function updatePolloPrice() {
-    const idx = document.getElementById('pollo-select').value;
-    selectedPolloIdx = idx;
-    document.getElementById('pollo-price-display').innerText = `$${polloList[idx].price.toLocaleString('es-AR')}`;
-}
-
-function addPolloToCart(btn) {
-    const item = polloList[selectedPolloIdx];
-    addToCart({ id: `pollo-${item.id}`, name: `Pollo ${item.name}`, price: item.price }, btn);
-}
-
-function renderPapasCards(container) {
-    const list = papasOptions.length > 0 ? papasOptions : [{ id: "pap1", name: "Papas Fritas Chicas", price: 7000 }];
-    container.innerHTML = `
-        <div class="product-card">
-            <div class="step-wrapper">
-                <div class="option-field">
-                    <label class="step-label">Opción de Papas:</label>
-                    <select id="papas-option" onchange="updatePapasPrice()">
-                        ${list.map((p, idx) => `<option value="${idx}">${p.name} - $${p.price.toLocaleString('es-AR')}</option>`).join('')}
-                    </select>
-                </div>
-            </div>
-            <div class="product-bottom">
-                <div class="price-box">
-                    <span class="price-label">Precio</span>
-                    <span class="price" id="papas-price-display">$${list[0].price.toLocaleString('es-AR')}</span>
-                </div>
-                <button class="btn-add" onclick="addPapasToCart(this)">Agregar</button>
-            </div>
-        </div>
-    `;
-}
-
-function updatePapasPrice() {
-    const idx = document.getElementById('papas-option').value;
-    const item = papasOptions[idx];
-    if (item) document.getElementById('papas-price-display').innerText = `$${item.price.toLocaleString('es-AR')}`;
-}
-
-function addPapasToCart(btn) {
-    const idx = document.getElementById('papas-option').value;
-    const item = papasOptions[idx];
-    if (item) addToCart({ id: `papas-${item.id}`, name: item.name, price: item.price }, btn);
-}
-
-function renderTortillasCards(container) {
-    const list = tortillasList.length > 0 ? tortillasList : [{ id: "tor1", name: "Tortilla de Papas Chica", price: 7000 }];
-    container.innerHTML = `
-        <div class="product-card">
-            <div class="step-wrapper">
-                <div class="option-field">
-                    <label class="step-label">Opción de Tortilla:</label>
-                    <select id="tortilla-size" onchange="updateTortillaPrice()">
-                        ${list.map((t, idx) => `<option value="${idx}">${t.name} - $${t.price.toLocaleString('es-AR')}</option>`).join('')}
-                    </select>
-                </div>
-            </div>
-            <div class="product-bottom">
-                <div class="price-box">
-                    <span class="price-label">Precio</span>
-                    <span class="price" id="tortilla-price-display">$${list[0].price.toLocaleString('es-AR')}</span>
-                </div>
-                <button class="btn-add" onclick="addTortillaToCart(this)">Agregar</button>
-            </div>
-        </div>
-    `;
-}
-
-function updateTortillaPrice() {
-    const idx = document.getElementById('tortilla-size').value;
-    const item = tortillasList[idx];
-    if (item) document.getElementById('tortilla-price-display').innerText = `$${item.price.toLocaleString('es-AR')}`;
-}
-
-function addTortillaToCart(btn) {
-    const idx = document.getElementById('tortilla-size').value;
-    const item = tortillasList[idx];
-    if (item) addToCart({ id: `tortilla-${item.id}`, name: item.name, price: item.price }, btn);
-}
-
-function renderOmeletteCards(container) {
-    const list = omelettesList.length > 0 ? omelettesList : [{ id: "ome1", name: "Omelette Tradicional", price: 7000 }];
-    container.innerHTML = `
-        <div class="product-card">
-            <div class="step-wrapper">
-                <div class="option-field">
-                    <label class="step-label">Opción de Omelette:</label>
-                    <select id="omelette-type" onchange="updateOmelettePrice()">
-                        ${list.map((o, idx) => `<option value="${idx}">${o.name} - $${o.price.toLocaleString('es-AR')}</option>`).join('')}
-                    </select>
-                </div>
-            </div>
-            <div class="product-bottom">
-                <div class="price-box">
-                    <span class="price-label">Precio</span>
-                    <span class="price" id="omelette-price-display">$${list[0].price.toLocaleString('es-AR')}</span>
-                </div>
-                <button class="btn-add" onclick="addOmeletteToCart(this)">Agregar</button>
-            </div>
-        </div>
-    `;
-}
-
-function updateOmelettePrice() {
-    const idx = document.getElementById('omelette-type').value;
-    const item = omelettesList[idx];
-    if (item) document.getElementById('omelette-price-display').innerText = `$${item.price.toLocaleString('es-AR')}`;
-}
-
-function addOmeletteToCart(btn) {
-    const idx = document.getElementById('omelette-type').value;
-    const item = omelettesList[idx];
-    if (item) addToCart({ id: `omelette-${item.id}`, name: item.name, price: item.price }, btn);
-}
-
-// Renderizado de Ensaladas vinculado a ConfigOtros
-function renderEnsaladasCard(container) {
-    const priceChica = configOtros.ensChica;
-    const priceGrande = configOtros.ensGrande;
-    const priceEspChica = configOtros.ensEspChica;
-    const priceEspGrande = configOtros.ensEspGrande;
-
-    container.innerHTML = `
-        <div class="product-card">
-            <div class="step-wrapper">
-                <span class="step-label">1. Elegir Tamaño:</span>
-                <div class="variant-pills">
-                    <button class="variant-btn selected" onclick="selectSaladType('chica', ${priceChica}, this)">Chica (hasta 3 ing.) - $${priceChica.toLocaleString('es-AR')}</button>
-                    <button class="variant-btn" onclick="selectSaladType('grande', ${priceGrande}, this)">Grande (hasta 5 ing.) - $${priceGrande.toLocaleString('es-AR')}</button>
-                    <button class="variant-btn" onclick="selectSaladType('esp-chica', ${priceEspChica}, this)">Especial chica (4 ing.) - $${priceEspChica.toLocaleString('es-AR')}</button>
-                    <button class="variant-btn" onclick="selectSaladType('esp-grande', ${priceEspGrande}, this)">Especial grande (hasta 5 ing.) - $${priceEspGrande.toLocaleString('es-AR')}</button>
-                </div>
-            </div>
-
-            <div class="step-wrapper">
-                <span class="step-label">2. Ingredientes Normales:</span>
-                <div class="flavor-grid">
-                    ${baseIngredients.map(ing => `
-                        <button class="flavor-bubble" onclick="toggleSaladIngredient('${ing}', false, this)">${ing}</button>
-                    `).join('')}
-                </div>
-
-                <span class="step-label" style="margin-top: 12px; display: block;">Ingredientes Especiales:</span>
-                <div class="flavor-grid" id="salad-extra-grid">
-                    ${extraIngredients.map(ing => `
-                        <button class="flavor-bubble disabled-bubble" onclick="toggleSaladIngredient('${ing}', true, this)">${ing}</button>
-                    `).join('')}
-                </div>
-            </div>
-
-            <div class="product-bottom">
-                <div class="price-box">
-                    <span class="price-label">Precio</span>
-                    <span class="price" id="salad-price-display">$${priceChica.toLocaleString('es-AR')}</span>
-                </div>
-                <button class="btn-add" onclick="validateAndAddSalad(this)">Agregar</button>
-            </div>
-        </div>
-    `;
-
-    selectedSaladType = "chica";
-    selectedSaladIngredients.clear();
-    updateSaladBubblesState();
-}
-
-function selectSaladType(type, price, btn) {
-    selectedSaladType = type;
-    btn.parentElement.querySelectorAll('.variant-btn').forEach(b => b.classList.remove('selected'));
-    btn.classList.add('selected');
-
-    document.getElementById('salad-price-display').innerText = `$${price.toLocaleString('es-AR')}`;
-
-    if (!selectedSaladType.startsWith('esp')) {
-        extraIngredients.forEach(ing => selectedSaladIngredients.delete(ing));
-    }
-
-    updateSaladBubblesState();
-}
-
-function toggleSaladIngredient(ing, isExtra, btn) {
-    const maxAllowed = saladLimits[selectedSaladType] || 3;
-    const isSpecial = selectedSaladType.startsWith('esp');
-
-    if (isExtra && !isSpecial) return;
-
-    if (selectedSaladIngredients.has(ing)) {
-        selectedSaladIngredients.delete(ing);
-    } else {
-        if (selectedSaladIngredients.size < maxAllowed) {
-            selectedSaladIngredients.add(ing);
-        }
-    }
-
-    updateSaladBubblesState();
-}
-
-function updateSaladBubblesState() {
-    const maxAllowed = saladLimits[selectedSaladType] || 3;
-    const isSpecial = selectedSaladType.startsWith('esp');
-
-    document.querySelectorAll('#section-ensaladas .flavor-bubble').forEach(btn => {
-        const text = btn.innerText;
-        const isExtra = extraIngredients.includes(text);
-
-        if (selectedSaladIngredients.has(text)) {
-            btn.classList.add('selected');
-            btn.classList.remove('disabled-bubble');
-        } else {
-            btn.classList.remove('selected');
-            if ((isExtra && !isSpecial) || selectedSaladIngredients.size >= maxAllowed) {
-                btn.classList.add('disabled-bubble');
-            } else {
-                btn.classList.remove('disabled-bubble');
+            const days = getDaysUntilDate(p.finVigencia);
+            if (days === null || days >= 0) {
+                vigentes++;
             }
         }
     });
+
+    return { vigentes, anuladasUltimos30, anuladasTotal, totalCargadas: polizas.length };
 }
 
-function validateAndAddSalad(btn) {
-    const maxAllowed = saladLimits[selectedSaladType] || 3;
+function renderCompaniasWorkspace() {
+    const listEl = document.getElementById("companias-cards-list");
+    const panelEl = document.getElementById("compania-detail-panel");
+    if (!listEl || !panelEl) return;
 
-    const priceMap = { 
-        'chica': configOtros.ensChica, 
-        'grande': configOtros.ensGrande, 
-        'esp-chica': configOtros.ensEspChica, 
-        'esp-grande': configOtros.ensEspGrande 
-    };
-    const price = priceMap[selectedSaladType];
+    const companias = DB.getCompanias();
+    const metaMap = DB.getCompaniasMetaMap();
 
-    const typeNames = {
-        'chica': 'Chica', 'grande': 'Grande',
-        'esp-chica': 'Especial Chica', 'esp-grande': 'Especial Grande'
-    };
+    if (!selectedCompaniaView || !companias.includes(selectedCompaniaView)) {
+        selectedCompaniaView = companias[0] || null;
+    }
 
-    const totalSelected = Array.from(selectedSaladIngredients);
-
-    if (totalSelected.length === 0) {
-        alert('Seleccioná al menos un ingrediente.');
+    listEl.innerHTML = "";
+    if (companias.length === 0) {
+        listEl.innerHTML = `<p class="muted-text">No hay compañías registradas.</p>`;
+        panelEl.innerHTML = `<p class="muted-text">Agregá una compañía para comenzar.</p>`;
         return;
     }
 
-    const itemObj = {
-        id: `salad-${Date.now()}`,
-        name: `Ensalada (${typeNames[selectedSaladType]})`,
-        details: `Ingredientes: ${totalSelected.join(', ')}`,
-        price
-    };
-
-    if (totalSelected.length < maxAllowed) {
-        const missing = maxAllowed - totalSelected.length;
-        pendingSaladItem = itemObj;
-        document.getElementById('salad-modal-text').innerText = `Te faltan seleccionar ${missing} ingrediente${missing > 1 ? 's' : ''} para completar el máximo permitido (${maxAllowed}). ¿Deseás agregarla así o volver y agregar más ingredientes?`;
-
-        document.getElementById('btn-force-salad').onclick = () => {
-            addToCart(pendingSaladItem, btn);
-            closeSaladModal();
+    companias.forEach(comp => {
+        const stats = getCompaniaStats(comp);
+        const meta = metaMap[comp];
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = `compania-card-btn ${selectedCompaniaView === comp ? "active" : ""}`;
+        btn.onclick = () => {
+            selectedCompaniaView = comp;
+            renderCompaniasWorkspace();
         };
-
-        document.getElementById('salad-confirm-modal').classList.add('open');
-    } else {
-        addToCart(itemObj, btn);
-    }
-}
-
-function closeSaladModal() {
-    document.getElementById('salad-confirm-modal').classList.remove('open');
-    pendingSaladItem = null;
-}
-
-function renderBebidasCards(container) {
-    const bebidasData = dbProducts
-        .filter(p => p.categoria === 'bebidas' && String(p.disponible).toUpperCase() === 'TRUE')
-        .map(p => ({
-            id: p.id,
-            name: p.nombre,
-            subtipo: p.subtipo || 'bebida',
-            price: parseInt(p.precio) || 0,
-            isGaseosa: p.nombre.toLowerCase().includes('gaseosa')
-        }));
-
-    const bebidasGroup = bebidasData.filter(b => b.subtipo === 'bebida');
-    const postresGroup = bebidasData.filter(b => b.subtipo === 'postre');
-
-    const flavors = ["Cola", "Lima", "Fanta", "Pomelo"];
-
-    if (bebidasGroup.length > 0) {
-        container.insertAdjacentHTML('beforeend', `<div class="subgroup-title"><i class="fa-solid fa-glass-water"></i> Bebidas</div>`);
-        bebidasGroup.forEach(item => {
-            container.insertAdjacentHTML('beforeend', `
-                <div class="product-card">
-                    <div class="step-wrapper">
-                        <span class="step-label">${item.name}</span>
-                        ${item.isGaseosa ? `
-                            <div class="option-field" style="margin-top: 4px;">
-                                <label class="step-label">Sabor:</label>
-                                <select id="bebida-flavor-${item.id}">
-                                    ${flavors.map(f => `<option value="${f}">${f}</option>`).join('')}
-                                </select>
-                            </div>
-                        ` : ''}
-                    </div>
-                    <div class="product-bottom">
-                        <div class="price-box">
-                            <span class="price-label">Precio</span>
-                            <span class="price">$${item.price.toLocaleString('es-AR')}</span>
-                        </div>
-                        <button class="btn-add" onclick="addBebidaToCartCustom('${item.id}', '${item.name}', ${item.price}, ${item.isGaseosa}, this)">Agregar</button>
-                    </div>
-                </div>
-            `);
-        });
-    }
-
-    if (postresGroup.length > 0) {
-        container.insertAdjacentHTML('beforeend', `<div class="subgroup-title" style="margin-top:20px;"><i class="fa-solid fa-ice-cream"></i> Postres</div>`);
-        postresGroup.forEach(item => {
-            container.insertAdjacentHTML('beforeend', `
-                <div class="product-card">
-                    <div class="step-wrapper">
-                        <span class="step-label">${item.name}</span>
-                    </div>
-                    <div class="product-bottom">
-                        <div class="price-box">
-                            <span class="price-label">Precio</span>
-                            <span class="price">$${item.price.toLocaleString('es-AR')}</span>
-                        </div>
-                        <button class="btn-add" onclick="addBebidaToCartCustom('${item.id}', '${item.name}', ${item.price}, false, this)">Agregar</button>
-                    </div>
-                </div>
-            `);
-        });
-    }
-}
-
-function addBebidaToCartCustom(id, name, price, isGaseosa, btn) {
-    if (isGaseosa) {
-        const flavor = document.getElementById(`bebida-flavor-${id}`).value;
-        addToCart({ id: `bebida-${id}-${flavor}`, name: `${name} (${flavor})`, price }, btn);
-    } else {
-        addToCart({ id: `bebida-${id}`, name, price }, btn);
-    }
-}
-
-function triggerAddAnimation(buttonElement) {
-    if (!buttonElement) return;
-
-    const originalHTML = buttonElement.innerHTML;
-    buttonElement.innerText = "¡Agregado!";
-    buttonElement.style.pointerEvents = "none";
-
-    setTimeout(() => {
-        buttonElement.innerHTML = originalHTML;
-        buttonElement.style.pointerEvents = "auto";
-    }, 1000);
-}
-
-function addToCart(item, btnElement = null) {
-    if (item.isMilaEnsalada || item.isPastaComun) {
-        cart.push({ ...item, qty: 1 });
-    } else {
-        const existing = cart.find(i => i.id === item.id && i.details === item.details);
-        if (existing) {
-            existing.qty++;
-        } else {
-            cart.push({ ...item, qty: 1 });
-        }
-    }
-
-    updateCartUI();
-
-    if (btnElement) {
-        triggerAddAnimation(btnElement);
-    }
-}
-
-function updateQty(index, delta) {
-    if (cart[index]) {
-        cart[index].qty += delta;
-        if (cart[index].qty <= 0) {
-            cart.splice(index, 1);
-        }
-    }
-    updateCartUI();
-}
-
-function removeFromCart(index) {
-    cart.splice(index, 1);
-    updateCartUI();
-}
-
-function updateSaladChoice(index, value) {
-    if (cart[index]) cart[index].saladChoice = value;
-}
-
-function updatePastaSauceOption(index, value) {
-    if (cart[index]) cart[index].sauceOption = value;
-}
-
-function updateCartUI() {
-    const cartItems = document.getElementById('cart-items');
-    const cartCount = document.getElementById('cart-count');
-
-    const totalCount = cart.reduce((acc, item) => acc + item.qty, 0);
-    cartCount.innerText = totalCount;
-
-    if (cart.length === 0) {
-        cartItems.innerHTML = '<div class="empty-cart"><i class="fa-solid fa-utensils"></i><p>El carrito está vacío.</p></div>';
-    } else {
-        cartItems.innerHTML = cart.map((item, idx) => `
-            <div class="cart-item">
-                <div class="cart-item-header">
-                    <div>
-                        <div class="cart-item-title">${item.name}</div>
-                        ${item.details ? `<div class="cart-item-detail">${item.details}</div>` : ''}
-                        <div class="cart-item-detail">$${item.price.toLocaleString('es-AR')} c/u</div>
-                    </div>
-                    <button class="btn-remove" onclick="removeFromCart(${idx})" title="Eliminar"><i class="fa-solid fa-trash"></i></button>
-                </div>
-
-                ${item.isMilaEnsalada ? `
-                    <div class="cart-item-custom-input">
-                        <label>Ingredientes de ensalada (hasta 3):</label>
-                        <input type="text" placeholder="Ej: lechuga, tomate" 
-                               value="${item.saladChoice || ''}" 
-                               oninput="updateSaladChoice(${idx}, this.value)">
-                    </div>
-                ` : ''}
-
-                ${item.isPastaComun ? `
-                    <div class="cart-item-custom-input">
-                        <label>¿Qué salsa preferís?</label>
-                        <select class="cart-item-select" onchange="updatePastaSauceOption(${idx}, this.value)">
-                            <option value="Tuco" ${item.sauceOption === 'Tuco' ? 'selected' : ''}>Tuco</option>
-                            <option value="Crema" ${item.sauceOption === 'Crema' ? 'selected' : ''}>Crema</option>
-                            <option value="Mixta" ${item.sauceOption === 'Mixta' ? 'selected' : ''}>Mixta (Tuco + Crema)</option>
-                        </select>
-                    </div>
-                ` : ''}
-
-                <div class="cart-item-footer">
-                    <div class="item-qty">
-                        <button class="qty-btn" onclick="updateQty(${idx}, -1)">-</button>
-                        <span>${item.qty}</span>
-                        <button class="qty-btn" onclick="updateQty(${idx}, 1)">+</button>
-                    </div>
-                    <strong>$${(item.price * item.qty).toLocaleString('es-AR')}</strong>
+        btn.innerHTML = `
+            <div>
+                <div style="font-weight:700; font-size:0.86rem;">${escapeHtml(comp)}</div>
+                <div class="muted-text" style="font-size:0.72rem;">
+                    PAS: ${meta.codigoPas ? `<strong>${escapeHtml(meta.codigoPas)}</strong>` : "Sin código"}
                 </div>
             </div>
-        `).join('');
-    }
+            <span class="badge badge-auto">${stats.vigentes} vig.</span>
+        `;
+        listEl.appendChild(btn);
+    });
 
-    updateCartTotal();
+    const activeComp = selectedCompaniaView;
+    const meta = metaMap[activeComp];
+    const stats = getCompaniaStats(activeComp);
+
+    const notasHtml = meta.notasRankeadas.length > 0
+        ? meta.notasRankeadas.map((n, idx) => `
+            <div class="ranked-note-item">
+                <div>
+                    <span class="rank-pos">#${idx + 1}</span>
+                    <span>${escapeHtml(n.texto)}</span>
+                </div>
+                <div class="actions-cell">
+                    <button type="button" class="btn-outline-dark btn-xs" onclick="moverNotaRank('${escapeAttr(activeComp)}', '${n.id}', -1)" ${idx === 0 ? "disabled" : ""} title="Subir preferencia">
+                        <i class="fa-solid fa-arrow-up"></i>
+                    </button>
+                    <button type="button" class="btn-outline-dark btn-xs" onclick="moverNotaRank('${escapeAttr(activeComp)}', '${n.id}', 1)" ${idx === meta.notasRankeadas.length - 1 ? "disabled" : ""} title="Bajar preferencia">
+                        <i class="fa-solid fa-arrow-down"></i>
+                    </button>
+                    <button type="button" class="btn-outline btn-xs" style="color:#ef4444; border-color:#fecaca;" onclick="eliminarNotaRank('${escapeAttr(activeComp)}', '${n.id}')" title="Eliminar nota">
+                        <i class="fa-solid fa-trash"></i>
+                    </button>
+                </div>
+            </div>
+        `).join("")
+        : `<p class="muted-text">Aún no cargaste notas para rankear (ej: "Mejor costo en autos", "Toma fuera de pautas").</p>`;
+
+    const materialesHtml = meta.materiales.length > 0
+        ? meta.materiales.map(m => `
+            <div class="material-item">
+                <div>
+                    <strong><i class="fa-regular fa-file-lines"></i> ${escapeHtml(m.nombre)}</strong>
+                    <div class="muted-text" style="font-size:0.72rem;">Subido: ${formatDate(m.fecha)} ${m.tamano ? `• ${escapeHtml(m.tamano)}` : ""}</div>
+                </div>
+                <div class="actions-cell">
+                    ${m.dataUrl ? `<a class="btn-primary btn-xs" style="text-decoration:none;" href="${m.dataUrl}" download="${escapeAttr(m.nombre)}"><i class="fa-solid fa-download"></i> Bajar</a>` : ""}
+                    <button type="button" class="btn-outline btn-xs" style="color:#ef4444; border-color:#fecaca;" onclick="eliminarMaterialCompania('${escapeAttr(activeComp)}', '${m.id}')" title="Eliminar material">
+                        <i class="fa-solid fa-trash"></i>
+                    </button>
+                </div>
+            </div>
+        `).join("")
+        : `<p class="muted-text">No hay formularios o manuales de suscripción subidos para esta compañía.</p>`;
+
+    panelEl.innerHTML = `
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:0.5rem; flex-wrap:wrap;">
+            <div>
+                <h3 style="font-size:1.1rem; color:var(--primary);">${escapeHtml(activeComp)}</h3>
+                <span class="muted-text">Estadísticas de cartera, código de productor, material y preferencias</span>
+            </div>
+            <div class="actions-cell">
+                <button type="button" class="btn-outline-dark btn-xs" onclick="currentCompanyFilter='${escapeAttr(activeComp)}'; switchMainTab('polizas'); renderCompanyFiltersAndSelects(); renderPolizas();">
+                    <i class="fa-solid fa-filter"></i> Ver sus pólizas
+                </button>
+                ${companias.length > 1 ? `<button type="button" class="btn-outline btn-xs" style="color:#ef4444; border-color:#fecaca;" onclick="eliminarCompania('${escapeAttr(activeComp)}')">
+                    <i class="fa-solid fa-trash"></i> Eliminar
+                </button>` : ""}
+            </div>
+        </div>
+
+        <div class="stats-row">
+            <div class="stat-box">
+                <div class="stat-num">${stats.vigentes}</div>
+                <div class="stat-label">Pólizas vigentes en la compañía</div>
+            </div>
+            <div class="stat-box stat-danger">
+                <div class="stat-num">${stats.anuladasUltimos30}</div>
+                <div class="stat-label">Anuladas en los últimos 30 días</div>
+            </div>
+            <div class="stat-box">
+                <div class="stat-num">${stats.anuladasTotal}</div>
+                <div class="stat-label">Anuladas históricas registradas</div>
+            </div>
+        </div>
+
+        <!-- Código de PAS -->
+        <div class="comp-section-block" style="margin-top:0.4rem; padding-top:0.6rem;">
+            <h4><i class="fa-solid fa-id-badge"></i> Código de PAS en ${escapeHtml(activeComp)}</h4>
+            <div class="inline-form">
+                <input type="text" id="comp-codigo-pas-input" value="${escapeAttr(meta.codigoPas || "")}" placeholder="Ingresá tu código de productor / organizador...">
+                <button type="button" class="btn-primary btn-xs" onclick="guardarCodigoPas('${escapeAttr(activeComp)}')">
+                    <i class="fa-solid fa-floppy-disk"></i> Guardar Código
+                </button>
+            </div>
+        </div>
+
+        <!-- Ranking de Notas -->
+        <div class="comp-section-block">
+            <h4><i class="fa-solid fa-ranking-star"></i> Notas </h4>
+            <div class="inline-form" style="margin-bottom:0.6rem;">
+                <input type="text" id="comp-nueva-nota-input" placeholder='Ej: "Mejor costo en autos" o "Toma fuera de pautas"...'>
+                <button type="button" class="btn-secondary btn-xs" onclick="agregarNotaRank('${escapeAttr(activeComp)}')">
+                    <i class="fa-solid fa-plus"></i> Agregar Nota
+                </button>
+            </div>
+            <div>${notasHtml}</div>
+        </div>
+
+        <!-- Material (Formularios, Manuales de suscripción, etc.) -->
+        <div class="comp-section-block">
+            <h4><i class="fa-solid fa-folder-open"></i> Material de la Compañía (Formularios, Manuales de Suscripción, etc.)</h4>
+            <div class="inline-form" style="margin-bottom:0.6rem;">
+                <input type="file" id="comp-material-file" style="font-size:0.78rem;">
+                <button type="button" class="btn-primary btn-xs" onclick="subirMaterialCompania('${escapeAttr(activeComp)}')">
+                    <i class="fa-solid fa-upload"></i> Subir Material
+                </button>
+            </div>
+            <div>${materialesHtml}</div>
+        </div>
+    `;
 }
 
-function updateCartTotal() {
-    const subtotal = cart.reduce((acc, item) => acc + (item.price * item.qty), 0);
-    const deliveryType = document.querySelector('input[name="delivery-type"]:checked').value;
-    const addressGroup = document.getElementById('address-group');
-    const deliveryCostLine = document.getElementById('delivery-cost-line');
+function guardarCodigoPas(compName) {
+    const input = document.getElementById("comp-codigo-pas-input");
+    if (!input) return;
+    const meta = DB.getCompaniasMetaMap()[compName] || defaultCompanyMeta(compName);
+    meta.codigoPas = input.value.trim();
+    DB.saveCompaniaMeta(compName, meta);
+    renderCompaniasWorkspace();
+}
 
-    let deliveryCost = 0;
+function agregarNotaRank(compName) {
+    const input = document.getElementById("comp-nueva-nota-input");
+    if (!input) return;
+    const texto = input.value.trim();
+    if (!texto) return;
+    const meta = DB.getCompaniasMetaMap()[compName] || defaultCompanyMeta(compName);
+    meta.notasRankeadas.push({
+        id: nextUid("NOTE"),
+        texto
+    });
+    DB.saveCompaniaMeta(compName, meta);
+    input.value = "";
+    renderCompaniasWorkspace();
+}
 
-    if (deliveryType === 'delivery') {
-        deliveryCost = configOtros.deliveryCost;
-        addressGroup.style.display = 'block';
-        deliveryCostLine.style.display = 'flex';
+function moverNotaRank(compName, noteId, delta) {
+    const meta = DB.getCompaniasMetaMap()[compName] || defaultCompanyMeta(compName);
+    const idx = meta.notasRankeadas.findIndex(n => n.id === noteId);
+    if (idx < 0) return;
+    const targetIdx = idx + delta;
+    if (targetIdx < 0 || targetIdx >= meta.notasRankeadas.length) return;
+    const temp = meta.notasRankeadas[idx];
+    meta.notasRankeadas[idx] = meta.notasRankeadas[targetIdx];
+    meta.notasRankeadas[targetIdx] = temp;
+    DB.saveCompaniaMeta(compName, meta);
+    renderCompaniasWorkspace();
+}
+
+function eliminarNotaRank(compName, noteId) {
+    const meta = DB.getCompaniasMetaMap()[compName] || defaultCompanyMeta(compName);
+    meta.notasRankeadas = meta.notasRankeadas.filter(n => n.id !== noteId);
+    DB.saveCompaniaMeta(compName, meta);
+    renderCompaniasWorkspace();
+}
+
+function subirMaterialCompania(compName) {
+    const fileInput = document.getElementById("comp-material-file");
+    if (!fileInput || !fileInput.files.length) {
+        alert("Seleccioná un archivo (formulario, manual de suscripción, PDF, Excel, etc.).");
+        return;
+    }
+    const file = fileInput.files[0];
+    const maxBytes = 2.5 * 1024 * 1024;
+    const todayStr = new Date().toISOString().slice(0, 10);
+    const sizeLabel = file.size < 1024 * 1024
+        ? `${Math.max(1, Math.round(file.size / 1024))} KB`
+        : `${(file.size / (1024 * 1024)).toFixed(1)} MB`;
+
+    const meta = DB.getCompaniasMetaMap()[compName] || defaultCompanyMeta(compName);
+
+    if (file.size <= maxBytes) {
+        const reader = new FileReader();
+        reader.onload = function (evt) {
+            meta.materiales.unshift({
+                id: nextUid("MAT"),
+                nombre: file.name,
+                tipo: file.type || "archivo",
+                tamano: sizeLabel,
+                fecha: todayStr,
+                dataUrl: evt.target.result
+            });
+            DB.saveCompaniaMeta(compName, meta);
+            renderCompaniasWorkspace();
+        };
+        reader.readAsDataURL(file);
     } else {
-        addressGroup.style.display = 'none';
-        deliveryCostLine.style.display = 'none';
+        meta.materiales.unshift({
+            id: nextUid("MAT"),
+            nombre: file.name,
+            tipo: file.type || "archivo",
+            tamano: `${sizeLabel} (referencia)`,
+            fecha: todayStr,
+            dataUrl: ""
+        });
+        DB.saveCompaniaMeta(compName, meta);
+        alert("El archivo supera 2.5 MB para almacenamiento local directo; se guardó el registro de referencia en la compañía.");
+        renderCompaniasWorkspace();
+    }
+}
+
+function eliminarMaterialCompania(compName, matId) {
+    const meta = DB.getCompaniasMetaMap()[compName] || defaultCompanyMeta(compName);
+    meta.materiales = meta.materiales.filter(m => m.id !== matId);
+    DB.saveCompaniaMeta(compName, meta);
+    renderCompaniasWorkspace();
+}
+
+function toggleBienFields() {
+    const tipo = document.getElementById("pol-tipo-bien").value;
+    document.getElementById("fields-auto").classList.toggle("hidden", tipo !== "auto");
+    document.getElementById("fields-casa").classList.toggle("hidden", tipo !== "casa");
+    document.getElementById("fields-negocio").classList.toggle("hidden", tipo !== "negocio");
+    document.getElementById("fields-otro").classList.toggle("hidden", tipo !== "otro");
+}
+
+function toggleEfectivoCobranzaBox() {
+    const pago = document.getElementById("pol-pago").value;
+    const isEfectivo = String(pago).toLowerCase().includes("efectivo");
+    document.getElementById("box-efectivo-cobranza").classList.toggle("hidden", !isEfectivo);
+}
+
+function toggleAnulacionFields() {
+    const estado = document.getElementById("pol-estado").value;
+    const isAnulada = estado === "ANULADA";
+    document.getElementById("anulacion-motivo-group").classList.toggle("hidden", !isAnulada);
+    const fechaInput = document.getElementById("pol-fecha-anulacion");
+    fechaInput.classList.toggle("hidden", !isAnulada);
+    if (isAnulada && !fechaInput.value) {
+        fechaInput.value = new Date().toISOString().slice(0, 10);
+    }
+}
+
+// Buscador interactivo de cliente al cargar/editar póliza
+function populateClientesSelect(selectedId = "") {
+    const select = document.getElementById("pol-cliente");
+    const searchInput = document.getElementById("pol-cliente-search");
+    const clientes = DB.getClientes().sort((a, b) => a.nombre.localeCompare(b.nombre));
+
+    select.innerHTML = "";
+    clientes.forEach(c => {
+        const opt = document.createElement("option");
+        opt.value = c.id;
+        opt.textContent = `${c.nombre} — DNI/CUIT: ${c.dni}`;
+        opt.dataset.search = `${c.nombre} ${c.dni}`.toLowerCase();
+        if (c.id === selectedId) {
+            opt.selected = true;
+            searchInput.value = c.nombre;
+        }
+        select.appendChild(opt);
+    });
+
+    if (!selectedId) {
+        searchInput.value = "";
+    }
+    filterPolizaClienteOptions(false);
+}
+
+function filterPolizaClienteOptions(autoSelectFirst = true) {
+    const term = document.getElementById("pol-cliente-search").value.toLowerCase().trim();
+    const select = document.getElementById("pol-cliente");
+    let firstVisible = null;
+
+    Array.from(select.options).forEach(opt => {
+        const match = !term || (opt.dataset.search || opt.textContent.toLowerCase()).includes(term);
+        opt.hidden = !match;
+        if (match && !firstVisible) {
+            firstVisible = opt;
+        }
+    });
+
+    if (autoSelectFirst && firstVisible && (!select.value || select.options[select.selectedIndex]?.hidden)) {
+        firstVisible.selected = true;
+    }
+}
+
+function syncClienteSearchFromSelect() {
+    const select = document.getElementById("pol-cliente");
+    const opt = select.options[select.selectedIndex];
+    if (opt && !opt.hidden) {
+        const cliente = DB.getClientes().find(c => c.id === opt.value);
+        if (cliente) {
+            document.getElementById("pol-cliente-search").value = cliente.nombre;
+        }
+    }
+}
+
+// ==========================================
+// 4. GESTIÓN DE CLIENTES (LISTADO TOTAL, FILTRO, EDICIÓN Y PÓLIZAS VIGENTES)
+// ==========================================
+function isClienteIncompleto(c) {
+    return !c.domicilio || !c.domicilio.trim() ||
+           !c.telefono || !c.telefono.trim() ||
+           !c.mail || !c.mail.trim();
+}
+
+function getFaltantesCliente(c) {
+    const faltan = [];
+    if (!c.domicilio || !c.domicilio.trim()) faltan.push("Domicilio");
+    if (!c.telefono || !c.telefono.trim()) faltan.push("Teléfono");
+    if (!c.mail || !c.mail.trim()) faltan.push("Email");
+    return faltan;
+}
+
+function checkIncompleteClientes() {
+    const clientes = DB.getClientes();
+    const incompletos = clientes.filter(isClienteIncompleto);
+    const panel = document.getElementById("incomplete-clients-panel");
+    const countSpan = document.getElementById("incomplete-count");
+    const navBadge = document.getElementById("clientes-incomplete-badge");
+
+    if (incompletos.length > 0) {
+        countSpan.textContent = incompletos.length;
+        panel.classList.remove("hidden");
+        if (navBadge) {
+            navBadge.textContent = incompletos.length;
+            navBadge.classList.remove("hidden");
+        }
+    } else {
+        panel.classList.add("hidden");
+        if (navBadge) {
+            navBadge.classList.add("hidden");
+        }
+    }
+}
+
+function setClientIncompleteFilter(checked) {
+    const cb = document.getElementById("filter-only-incomplete-page");
+    if (cb) {
+        cb.checked = checked;
+        renderClientesPage();
+    }
+}
+
+const searchClientesPageEl = document.getElementById("search-clientes-page");
+if (searchClientesPageEl) {
+    searchClientesPageEl.addEventListener("input", renderClientesPage);
+}
+
+function getFilteredClientesPage() {
+    const onlyIncomplete = document.getElementById("filter-only-incomplete-page")?.checked || false;
+    const term = (document.getElementById("search-clientes-page")?.value || "").toLowerCase().trim();
+
+    let clientes = DB.getClientes().sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
+    if (onlyIncomplete) {
+        clientes = clientes.filter(isClienteIncompleto);
+    }
+    if (term) {
+        clientes = clientes.filter(c =>
+            String(c.nombre || "").toLowerCase().includes(term) ||
+            String(c.dni || "").toLowerCase().includes(term) ||
+            String(c.nota || "").toLowerCase().includes(term)
+        );
+    }
+    return clientes;
+}
+
+function getClientePolizasVigentesPorCompaniaHtml(clienteId) {
+    const polizas = DB.getPolizas().filter(p => p.clienteId === clienteId);
+    if (polizas.length === 0) {
+        return `<span class="muted-text">Sin pólizas cargadas</span>`;
     }
 
-    const total = subtotal + deliveryCost;
+    const vigentes = polizas.filter(p => p.estado !== "ANULADA");
+    if (vigentes.length === 0) {
+        return `<span class="badge badge-anulada">Sin pólizas vigentes (${polizas.length} anulada/s)</span>`;
+    }
 
-    document.getElementById('cart-subtotal').innerText = `$${subtotal.toLocaleString('es-AR')}`;
-    document.getElementById('cart-total').innerText = `$${total.toLocaleString('es-AR')}`;
+    const byComp = new Map();
+    vigentes.forEach(p => {
+        const comp = p.compania || "Sin compañía";
+        if (!byComp.has(comp)) byComp.set(comp, []);
+        byComp.get(comp).push(p);
+    });
 
-    togglePaymentInfo();
+    return Array.from(byComp.entries()).map(([comp, list]) => {
+        const items = list.map(p => {
+            const riesgo = p.bien && p.bien.patente
+                ? `${p.bien.tipo} (${p.bien.patente})`
+                : (p.bien && (p.bien.detalle || p.bien.domicilio || p.bien.tipo)) || "Riesgo";
+            return `
+                <div class="client-poliza-pill">
+                    <span><strong>#${escapeHtml(p.numero)}</strong> — ${escapeHtml(riesgo)} <small class="muted-text">(Vence ${formatDate(p.finVigencia)})</small></span>
+                    <button type="button" class="btn-outline-dark btn-xs" onclick="verDetalle('${p.id}')">Ver</button>
+                </div>
+            `;
+        }).join("");
+
+        return `
+            <div class="client-company-group">
+                <div class="client-company-group-title">${escapeHtml(comp)} (${list.length} vigente${list.length > 1 ? "s" : ""})</div>
+                ${items}
+            </div>
+        `;
+    }).join("");
 }
 
-function toggleCart() {
-    const cartModal = document.getElementById('cart-modal');
-    cartModal.classList.toggle('open');
-    document.body.style.overflow = cartModal.classList.contains('open') ? 'hidden' : '';
+function updateClientesSelectedCount() {
+    const el = document.getElementById("clientes-selected-count");
+    if (el) el.textContent = `${selectedClienteIds.size} seleccionado(s)`;
 }
 
-function togglePaymentInfo() {
-    const method = document.getElementById('payment-method').value;
-    const deliveryType = document.querySelector('input[name="delivery-type"]:checked').value;
-
-    document.getElementById('transfer-info').style.display = (method === 'Transferencia') ? 'block' : 'none';
-    document.getElementById('cash-change-group').style.display = (deliveryType === 'delivery' && method === 'Efectivo') ? 'block' : 'none';
+function toggleClienteSelection(id, checked) {
+    if (checked) {
+        selectedClienteIds.add(id);
+    } else {
+        selectedClienteIds.delete(id);
+    }
+    updateClientesSelectedCount();
+    syncSelectAllClientesPageCheckbox();
 }
 
-function sendWhatsAppOrder() {
-    if (cart.length === 0) { alert('El carrito está vacío.'); return; }
+function toggleSelectAllClientesPage(checked) {
+    const visible = getFilteredClientesPage();
+    visible.forEach(c => {
+        if (checked) selectedClienteIds.add(c.id);
+        else selectedClienteIds.delete(c.id);
+    });
+    updateClientesSelectedCount();
+    renderClientesPage();
+}
 
-    const name = document.getElementById('client-name').value.trim();
-    if (!name) { alert('Por favor ingresá tu nombre.'); return; }
+function seleccionarClientesConFaltantes() {
+    const incompletos = DB.getClientes().filter(isClienteIncompleto);
+    if (incompletos.length === 0) {
+        alert("No hay clientes con datos faltantes.");
+        return;
+    }
+    incompletos.forEach(c => selectedClienteIds.add(c.id));
+    updateClientesSelectedCount();
+    renderClientesPage();
+}
 
-    const deliveryType = document.querySelector('input[name="delivery-type"]:checked').value;
-    const address = document.getElementById('client-address').value.trim();
-    if (deliveryType === 'delivery' && !address) { alert('Por favor ingresá la dirección.'); return; }
+function syncSelectAllClientesPageCheckbox() {
+    const cb = document.getElementById("select-all-clientes-page");
+    if (!cb) return;
+    const visible = getFilteredClientesPage();
+    cb.checked = visible.length > 0 && visible.every(c => selectedClienteIds.has(c.id));
+}
 
-    const paymentMethod = document.getElementById('payment-method').value;
-    const cashAmount = document.getElementById('cash-amount').value.trim();
-    if (deliveryType === 'delivery' && paymentMethod === 'Efectivo' && !cashAmount) { alert('Especificá con cuánto vas a pagar.'); return; }
+function eliminarClientesSeleccionados() {
+    if (selectedClienteIds.size === 0) {
+        alert("Seleccione al menos un cliente para eliminar.");
+        return;
+    }
+    const count = selectedClienteIds.size;
+    if (!confirm(`¿Seguro que desea eliminar ${count} cliente(s) seleccionado(s)? También se eliminarán sus pólizas asociadas.`)) {
+        return;
+    }
 
-    for (let i = 0; i < cart.length; i++) {
-        if (cart[i].isMilaEnsalada && (!cart[i].saladChoice || !cart[i].saladChoice.trim())) {
-            alert(`Especificá la ensalada para "${cart[i].name}".`);
-            return;
+    DB.deleteClientesByIds(Array.from(selectedClienteIds));
+    selectedClienteIds.clear();
+    updateClientesSelectedCount();
+    populateClientesSelect();
+    renderClientesPage();
+    renderPolizas();
+    renderSiniestros();
+    renderCompaniasWorkspace();
+    checkIncompleteClientes();
+    checkRenovaciones();
+    checkCobranzaEfectivo();
+}
+
+function renderClientesPage() {
+    const tbody = document.getElementById("clientes-page-tbody");
+    if (!tbody) return;
+    const clientes = getFilteredClientesPage();
+
+    tbody.innerHTML = "";
+    if (clientes.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="6" style="text-align:center; padding: 1.5rem; color:#6b7280;">No hay clientes para mostrar con este filtro.</td></tr>`;
+        syncSelectAllClientesPageCheckbox();
+        return;
+    }
+
+    clientes.forEach(c => {
+        const faltantes = getFaltantesCliente(c);
+        const estadoHtml = faltantes.length > 0
+            ? `<div style="margin-top:0.2rem;"><span class="badge badge-warn"><i class="fa-solid fa-triangle-exclamation"></i> Falta: ${faltantes.join(", ")}</span></div>`
+            : `<div style="margin-top:0.2rem;"><span class="badge badge-auto"><i class="fa-solid fa-check"></i> Datos completos</span></div>`;
+
+        const notaHtml = c.nota ? `<div class="note-preview"><i class="fa-regular fa-note-sticky"></i> ${escapeHtml(c.nota)}</div>` : "";
+        const checked = selectedClienteIds.has(c.id) ? "checked" : "";
+        const polizasHtml = getClientePolizasVigentesPorCompaniaHtml(c.id);
+
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+            <td class="col-check">
+                <input type="checkbox" ${checked} onchange="toggleClienteSelection('${c.id}', this.checked)">
+            </td>
+            <td>
+                <strong>${escapeHtml(c.nombre)}</strong>
+                ${estadoHtml}
+                ${notaHtml}
+            </td>
+            <td>${escapeHtml(c.dni)}</td>
+            <td>
+                <div><i class="fa-solid fa-phone" style="color:#6b7280;"></i> ${c.telefono ? escapeHtml(c.telefono) : "<span class='muted-text'>Sin tel.</span>"}</div>
+                <div><i class="fa-solid fa-envelope" style="color:#6b7280;"></i> ${c.mail ? escapeHtml(c.mail) : "<span class='muted-text'>Sin mail</span>"}</div>
+                <div><i class="fa-solid fa-location-dot" style="color:#6b7280;"></i> ${c.domicilio ? escapeHtml(c.domicilio) : "<span class='muted-text'>Sin domicilio</span>"}</div>
+            </td>
+            <td style="min-width:250px;">${polizasHtml}</td>
+            <td>
+                <div class="actions-cell">
+                    <button class="btn-primary btn-xs" onclick="openClienteModal('${c.id}')">
+                        <i class="fa-solid fa-pen"></i> Editar
+                    </button>
+                    <button class="btn-secondary btn-xs" onclick="openPolizaModal(null, '${c.id}')">
+                        <i class="fa-solid fa-plus"></i> Póliza
+                    </button>
+                </div>
+            </td>
+        `;
+        tbody.appendChild(tr);
+    });
+
+    syncSelectAllClientesPageCheckbox();
+}
+
+function openClienteModal(clienteId = null) {
+    const form = document.getElementById("form-cliente");
+    form.reset();
+    document.getElementById("cli-id").value = "";
+    const polSection = document.getElementById("cliente-polizas-section");
+    const polList = document.getElementById("cliente-polizas-list");
+
+    if (clienteId) {
+        const c = DB.getClientes().find(item => item.id === clienteId);
+        if (c) {
+            document.getElementById("modal-cliente-title").innerHTML = `<i class="fa-solid fa-user-pen"></i> Editar Cliente`;
+            document.getElementById("cli-id").value = c.id;
+            document.getElementById("cli-nombre").value = c.nombre || "";
+            document.getElementById("cli-dni").value = c.dni || "";
+            document.getElementById("cli-domicilio").value = c.domicilio || "";
+            document.getElementById("cli-telefono").value = c.telefono || "";
+            document.getElementById("cli-mail").value = c.mail || "";
+            document.getElementById("cli-nota").value = c.nota || "";
+
+            polSection.classList.remove("hidden");
+            polList.innerHTML = getClientePolizasVigentesPorCompaniaHtml(c.id);
+            document.getElementById("btn-nueva-poliza-cliente").onclick = () => {
+                closeModal("modal-cliente");
+                openPolizaModal(null, c.id);
+            };
+        }
+    } else {
+        document.getElementById("modal-cliente-title").innerHTML = `<i class="fa-solid fa-user-plus"></i> Nuevo Cliente`;
+        polSection.classList.add("hidden");
+    }
+
+    openModal("modal-cliente");
+}
+
+document.getElementById("form-cliente").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const existingId = document.getElementById("cli-id").value;
+    const clienteData = {
+        id: existingId || nextUid("CLI"),
+        nombre: document.getElementById("cli-nombre").value.trim(),
+        dni: document.getElementById("cli-dni").value.trim(),
+        domicilio: document.getElementById("cli-domicilio").value.trim(),
+        telefono: document.getElementById("cli-telefono").value.trim(),
+        mail: document.getElementById("cli-mail").value.trim(),
+        nota: document.getElementById("cli-nota").value.trim()
+    };
+
+    DB.upsertCliente(clienteData);
+
+    const polizas = DB.getPolizas().map(p => {
+        if (p.clienteId === clienteData.id) {
+            return {
+                ...p,
+                clienteNombre: clienteData.nombre,
+                clienteDni: clienteData.dni,
+                clienteDomicilio: clienteData.domicilio,
+                clienteTelefono: clienteData.telefono,
+                clienteMail: clienteData.mail,
+                clienteNota: clienteData.nota
+            };
+        }
+        return p;
+    });
+    DB.saveAllPolizas(polizas);
+
+    closeModal("modal-cliente");
+    populateClientesSelect(clienteData.id);
+    renderPolizas();
+    renderClientesPage();
+    checkIncompleteClientes();
+});
+
+// ==========================================
+// 5. GESTIÓN DE PÓLIZAS (CREAR, EDITAR, ANULAR Y BORRADO MÚLTIPLE)
+// ==========================================
+function openPolizaModal(polizaId = null, prefillClienteId = "") {
+    renderCompanyFiltersAndSelects();
+    const form = document.getElementById("form-poliza");
+    form.reset();
+    document.getElementById("pol-id").value = "";
+
+    if (polizaId) {
+        const p = DB.getPolizas().find(item => item.id === polizaId);
+        if (!p) return;
+
+        document.getElementById("modal-poliza-title").innerHTML = `<i class="fa-solid fa-pen-to-square"></i> Editar Póliza N° ${escapeHtml(p.numero)}`;
+        document.getElementById("pol-id").value = p.id;
+        populateClientesSelect(p.clienteId);
+        fillCompanySelect("pol-compania", DB.getCompanias(), p.compania);
+        document.getElementById("pol-numero").value = p.numero;
+        document.getElementById("pol-pago").value = p.pago;
+        document.getElementById("pol-nota").value = p.nota || "";
+        document.getElementById("pol-inicio").value = p.inicioVigencia;
+        document.getElementById("pol-fin").value = p.finVigencia;
+        document.getElementById("pol-no-auto").checked = !!p.noRenovacionAuto;
+
+        document.getElementById("pol-vencimiento-efectivo").value = p.vencimientoEfectivo || "";
+        document.getElementById("pol-aviso-efectivo").checked = p.avisoCobranzaActivo !== false;
+        document.getElementById("pol-nota-cobranza").value = p.notaCobranza || "";
+
+        document.getElementById("pol-estado").value = p.estado || "VIGENTE";
+        document.getElementById("pol-motivo-anulacion").value = p.motivoAnulacion || "Falta de pago";
+        document.getElementById("pol-fecha-anulacion").value = p.fechaAnulacion || "";
+
+        const tipoKey = p.bien.tipoKey || (p.bien.tipo === "Automotor" ? "auto" : p.bien.tipo === "Casa / Hogar" ? "casa" : p.bien.tipo === "Negocio / Comercio" ? "negocio" : "otro");
+        document.getElementById("pol-tipo-bien").value = tipoKey;
+        toggleBienFields();
+
+        if (tipoKey === "auto") {
+            document.getElementById("auto-marca").value = p.bien.marca || "";
+            document.getElementById("auto-modelo").value = p.bien.modelo || "";
+            document.getElementById("auto-anio").value = p.bien.anio || "";
+            document.getElementById("auto-patente").value = p.bien.patente || "";
+            document.getElementById("auto-motor").value = p.bien.motor || "";
+            document.getElementById("auto-chasis").value = p.bien.chasis || "";
+            document.getElementById("auto-cobertura").value = p.bien.cobertura || "";
+        } else if (tipoKey === "casa") {
+            document.getElementById("casa-domicilio").value = p.bien.domicilio || "";
+        } else if (tipoKey === "negocio") {
+            document.getElementById("negocio-tipo").value = p.bien.rubro || "";
+            document.getElementById("negocio-domicilio").value = p.bien.domicilio || "";
+        } else {
+            document.getElementById("otro-detalle").value = p.bien.detalle || "";
+        }
+    } else {
+        document.getElementById("modal-poliza-title").innerHTML = `<i class="fa-solid fa-file-shield"></i> Cargar Nueva Póliza`;
+        populateClientesSelect(prefillClienteId);
+        fillCompanySelect("pol-compania", DB.getCompanias());
+        document.getElementById("pol-estado").value = "VIGENTE";
+        document.getElementById("pol-aviso-efectivo").checked = true;
+        document.getElementById("pol-tipo-bien").value = "auto";
+        toggleBienFields();
+    }
+
+    toggleEfectivoCobranzaBox();
+    toggleAnulacionFields();
+    openModal("modal-poliza");
+}
+
+document.getElementById("form-poliza").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const clienteId = document.getElementById("pol-cliente").value;
+    const cliente = DB.getClientes().find(c => c.id === clienteId);
+
+    if (!cliente) {
+        alert("Por favor, busque y seleccione un cliente primero.");
+        return;
+    }
+
+    const compania = document.getElementById("pol-compania").value;
+    if (!compania) {
+        alert("Seleccione una compañía aseguradora.");
+        return;
+    }
+
+    const tipoBien = document.getElementById("pol-tipo-bien").value;
+    let datosBien = {};
+
+    if (tipoBien === "auto") {
+        datosBien = {
+            tipoKey: "auto",
+            tipo: "Automotor",
+            marca: document.getElementById("auto-marca").value.trim(),
+            modelo: document.getElementById("auto-modelo").value.trim(),
+            anio: document.getElementById("auto-anio").value.trim(),
+            patente: document.getElementById("auto-patente").value.trim().toUpperCase(),
+            motor: document.getElementById("auto-motor").value.trim(),
+            chasis: document.getElementById("auto-chasis").value.trim(),
+            cobertura: document.getElementById("auto-cobertura").value.trim()
+        };
+    } else if (tipoBien === "casa") {
+        datosBien = {
+            tipoKey: "casa",
+            tipo: "Casa / Hogar",
+            domicilio: document.getElementById("casa-domicilio").value.trim()
+        };
+    } else if (tipoBien === "negocio") {
+        datosBien = {
+            tipoKey: "negocio",
+            tipo: "Negocio / Comercio",
+            rubro: document.getElementById("negocio-tipo").value.trim(),
+            domicilio: document.getElementById("negocio-domicilio").value.trim()
+        };
+    } else {
+        datosBien = {
+            tipoKey: "otro",
+            tipo: "Otro Riesgo",
+            detalle: document.getElementById("otro-detalle").value.trim()
+        };
+    }
+
+    const estado = document.getElementById("pol-estado").value || "VIGENTE";
+    const motivoAnulacion = estado === "ANULADA" ? document.getElementById("pol-motivo-anulacion").value : "";
+    const fechaAnulacion = estado === "ANULADA"
+        ? (document.getElementById("pol-fecha-anulacion").value || new Date().toISOString().slice(0, 10))
+        : "";
+
+    const existingPolId = document.getElementById("pol-id").value;
+    const polizaData = {
+        id: existingPolId || nextUid("POL"),
+        clienteId: cliente.id,
+        clienteNombre: cliente.nombre,
+        clienteDni: cliente.dni,
+        clienteTelefono: cliente.telefono,
+        clienteMail: cliente.mail,
+        clienteDomicilio: cliente.domicilio,
+        clienteNota: cliente.nota || "",
+        compania,
+        numero: document.getElementById("pol-numero").value.trim(),
+        pago: document.getElementById("pol-pago").value,
+        vencimientoEfectivo: document.getElementById("pol-vencimiento-efectivo").value,
+        avisoCobranzaActivo: document.getElementById("pol-aviso-efectivo").checked,
+        notaCobranza: document.getElementById("pol-nota-cobranza").value.trim(),
+        estado,
+        motivoAnulacion,
+        fechaAnulacion,
+        nota: document.getElementById("pol-nota").value.trim(),
+        inicioVigencia: document.getElementById("pol-inicio").value,
+        finVigencia: document.getElementById("pol-fin").value,
+        bien: datosBien,
+        noRenovacionAuto: document.getElementById("pol-no-auto").checked
+    };
+
+    DB.upsertPoliza(polizaData);
+    closeModal("modal-poliza");
+    renderPolizas();
+    renderClientesPage();
+    renderCompaniasWorkspace();
+    checkRenovaciones();
+    checkCobranzaEfectivo();
+});
+
+function openAnularPolizaModal(polizaId) {
+    const p = DB.getPolizas().find(item => item.id === polizaId);
+    if (!p) return;
+    document.getElementById("anular-pol-id").value = p.id;
+    document.getElementById("anular-pol-resumen").innerHTML = `Póliza <strong>#${escapeHtml(p.numero)}</strong> de <strong>${escapeHtml(p.clienteNombre)}</strong> (${escapeHtml(p.compania)}).`;
+    document.getElementById("anular-motivo").value = p.motivoAnulacion || "Falta de pago";
+    document.getElementById("anular-fecha").value = p.fechaAnulacion || new Date().toISOString().slice(0, 10);
+    openModal("modal-anular-poliza");
+}
+
+document.getElementById("form-anular-poliza").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const polId = document.getElementById("anular-pol-id").value;
+    const motivo = document.getElementById("anular-motivo").value;
+    const fecha = document.getElementById("anular-fecha").value || new Date().toISOString().slice(0, 10);
+
+    const polizas = DB.getPolizas().map(p => {
+        if (p.id === polId) {
+            return {
+                ...p,
+                estado: "ANULADA",
+                motivoAnulacion: motivo,
+                fechaAnulacion: fecha
+            };
+        }
+        return p;
+    });
+
+    DB.saveAllPolizas(polizas);
+    closeModal("modal-anular-poliza");
+    renderPolizas();
+    renderClientesPage();
+    renderCompaniasWorkspace();
+    checkRenovaciones();
+    checkCobranzaEfectivo();
+});
+
+function reactivarPoliza(polizaId) {
+    if (!confirm("¿Desea volver a marcar esta póliza como Vigente?")) return;
+    const polizas = DB.getPolizas().map(p => {
+        if (p.id === polizaId) {
+            return {
+                ...p,
+                estado: "VIGENTE",
+                motivoAnulacion: "",
+                fechaAnulacion: ""
+            };
+        }
+        return p;
+    });
+    DB.saveAllPolizas(polizas);
+    renderPolizas();
+    renderClientesPage();
+    renderCompaniasWorkspace();
+    checkRenovaciones();
+    checkCobranzaEfectivo();
+}
+
+function updatePolizasBulkBar() {
+    const bar = document.getElementById("polizas-bulk-bar");
+    const countSpan = document.getElementById("polizas-selected-count");
+    countSpan.textContent = selectedPolizaIds.size;
+    bar.classList.toggle("hidden", selectedPolizaIds.size === 0);
+}
+
+function togglePolizaSelection(id, checked) {
+    if (checked) selectedPolizaIds.add(id);
+    else selectedPolizaIds.delete(id);
+    updatePolizasBulkBar();
+    syncSelectAllPolizasCheckbox();
+}
+
+function toggleSelectAllPolizas(checked) {
+    const visible = getFilteredAndSortedPolizas();
+    visible.forEach(p => {
+        if (checked) selectedPolizaIds.add(p.id);
+        else selectedPolizaIds.delete(p.id);
+    });
+    updatePolizasBulkBar();
+    renderPolizas();
+}
+
+function syncSelectAllPolizasCheckbox() {
+    const cb = document.getElementById("select-all-polizas");
+    if (!cb) return;
+    const visible = getFilteredAndSortedPolizas();
+    cb.checked = visible.length > 0 && visible.every(p => selectedPolizaIds.has(p.id));
+}
+
+function eliminarPolizasSeleccionadas() {
+    if (selectedPolizaIds.size === 0) return;
+    const count = selectedPolizaIds.size;
+    if (!confirm(`¿Seguro que desea eliminar ${count} póliza(s) seleccionada(s)?`)) return;
+
+    DB.deletePolizasByIds(Array.from(selectedPolizaIds));
+    selectedPolizaIds.clear();
+    updatePolizasBulkBar();
+    renderPolizas();
+    renderClientesPage();
+    renderCompaniasWorkspace();
+    checkRenovaciones();
+    checkCobranzaEfectivo();
+}
+
+// ==========================================
+// 6. CARGA MASIVA DESDE EXCEL
+// ==========================================
+function normalizeHeader(val) {
+    return String(val || "")
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .replace(/[^A-Z0-9]+/gi, " ")
+        .trim()
+        .toUpperCase();
+}
+
+function findHeaderRow(rows) {
+    let bestRow = -1;
+    let bestScore = 0;
+
+    const policyKeys = ["POLIZA", "NRO POLIZA", "NUMERO POLIZA", "NO POLIZA", "REFERENCIA"];
+    const clientKeys = ["CLIENTE", "DENOMINACION", "ASEGURADO", "TOMADOR", "NOMBRE", "NOMBRE Y APELLIDO", "RAZON SOCIAL"];
+
+    const limit = Math.min(rows.length, 30);
+    for (let i = 0; i < limit; i++) {
+        const normCells = (rows[i] || []).map(normalizeHeader).filter(Boolean);
+        if (normCells.length < 2) continue;
+
+        let score = 0;
+        const hasPolicy = normCells.some(h => policyKeys.some(k => h === k || h.includes("POLIZA")));
+        const hasClient = normCells.some(h => clientKeys.some(k => h === k || h.includes("DENOMINACION") || h.includes("ASEGURADO") || h.includes("CLIENTE") || h.includes("NOMBRE")));
+        const hasDates = normCells.some(h => h.includes("VIGENCIA") || h.includes("INICIO") || h.includes("FIN") || h.includes("VENCIMIENTO"));
+
+        if (hasPolicy) score += 3;
+        if (hasClient) score += 2;
+        if (hasDates) score += 1;
+
+        if (score > bestScore && hasPolicy) {
+            bestScore = score;
+            bestRow = i;
+        }
+    }
+    return bestRow;
+}
+
+function getColumnIndex(headers, candidates) {
+    for (const cand of candidates) {
+        const normCand = normalizeHeader(cand);
+        const exactIdx = headers.findIndex(h => h === normCand);
+        if (exactIdx !== -1) return exactIdx;
+    }
+    for (const cand of candidates) {
+        const normCand = normalizeHeader(cand);
+        const partialIdx = headers.findIndex(h => h.includes(normCand));
+        if (partialIdx !== -1) return partialIdx;
+    }
+    return -1;
+}
+
+function resolveRamoLabel(rawRamo, rawProducto) {
+    const r = String(rawRamo || "").trim();
+    const p = String(rawProducto || "").trim();
+    const rLower = r.toLowerCase();
+
+    if (!r) return p ? `Producto ${p}` : "General";
+    if (r === "200") return p ? `Automotor (Prod. ${p})` : "Automotor";
+    if (r === "3100") return p ? `Moto (Prod. ${p})` : "Moto";
+    if (r === "2100") return p ? `Integral / Consorcio (Prod. ${p})` : "Integral / Consorcio";
+    if (r === "600") return p ? `Vida / Personas (Prod. ${p})` : "Vida / Personas";
+    if (r === "1720" || r === "1730") return p ? `Accidentes Personales / Salud (Prod. ${p})` : "Accidentes Personales";
+
+    if (rLower.includes("auto")) return "Automotor";
+    if (rLower.includes("moto")) return "Moto";
+    if (rLower.includes("hogar") || rLower.includes("casa") || rLower.includes("incendio")) return "Hogar";
+    if (rLower.includes("comercio") || rLower.includes("negocio") || rLower.includes("integral")) return "Integral de Comercio";
+    return p ? `${r} - ${p}` : r;
+}
+
+function buildBienFromRow(ramoLabel, riesgoDesc, patente, producto, rawRamo) {
+    const combined = `${ramoLabel} ${rawRamo || ""} ${riesgoDesc || ""}`.toLowerCase();
+
+    if (combined.includes("automotor") || combined.includes("moto") || combined.includes("vehiculo") || String(rawRamo).trim() === "200" || String(rawRamo).trim() === "3100" || patente) {
+        const cleanDesc = String(riesgoDesc || "").trim();
+        const partes = cleanDesc ? cleanDesc.split(/\s+/) : [];
+        const marca = partes[0] || (String(rawRamo).trim() === "3100" ? "Moto" : "Automotor");
+        const modelo = partes.slice(1).join(" ") || cleanDesc;
+        return {
+            tipoKey: "auto",
+            tipo: "Automotor",
+            marca,
+            modelo,
+            anio: "",
+            patente: String(patente || "").trim().toUpperCase(),
+            motor: "",
+            chasis: "",
+            cobertura: producto ? `${ramoLabel} - Plan ${producto}` : ramoLabel
+        };
+    }
+
+    if (combined.includes("hogar") || combined.includes("casa") || combined.includes("incendio")) {
+        return {
+            tipoKey: "casa",
+            tipo: "Casa / Hogar",
+            domicilio: String(riesgoDesc || "").trim() || "Domicilio a completar"
+        };
+    }
+
+    if (combined.includes("comercio") || combined.includes("negocio") || combined.includes("consorcio") || combined.includes("integral")) {
+        return {
+            tipoKey: "negocio",
+            tipo: "Negocio / Comercio",
+            rubro: String(riesgoDesc || "").trim() || ramoLabel,
+            domicilio: "Domicilio comercial a completar"
+        };
+    }
+
+    return {
+        tipoKey: "otro",
+        tipo: "Otro Riesgo",
+        detalle: `${ramoLabel}${riesgoDesc ? " - " + String(riesgoDesc).trim() : ""}`
+    };
+}
+
+document.getElementById("form-masiva").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const fileInput = document.getElementById("masiva-file");
+    const compania = document.getElementById("masiva-compania").value;
+    const pagoDefault = document.getElementById("masiva-pago").value;
+
+    if (!compania) {
+        alert("Seleccione una compañía aseguradora.");
+        return;
+    }
+    if (!fileInput.files.length) return;
+
+    const file = fileInput.files[0];
+    const reader = new FileReader();
+
+    reader.onload = function (evt) {
+        try {
+            const data = new Uint8Array(evt.target.result);
+            const workbook = XLSX.read(data, { type: "array", cellDates: true });
+
+            let rows = null;
+            let headerIdx = -1;
+            for (const sheetName of workbook.SheetNames) {
+                const candidateRows = XLSX.utils.sheet_to_json(workbook.Sheets[sheetName], { header: 1, defval: "" });
+                const idx = findHeaderRow(candidateRows);
+                if (idx !== -1) {
+                    rows = candidateRows;
+                    headerIdx = idx;
+                    break;
+                }
+            }
+
+            if (!rows || headerIdx === -1) {
+                alert("No se encontró una fila de encabezados con columna de Póliza en el archivo.");
+                return;
+            }
+
+            const headers = (rows[headerIdx] || []).map(normalizeHeader);
+
+            const idxNombreAp = getColumnIndex(headers, ["NOMBRE Y APELLIDO", "APELLIDO Y NOMBRE", "DENOMINACION", "RAZON SOCIAL", "ASEGURADO", "TOMADOR"]);
+            const idxClienteCol = getColumnIndex(headers, ["CLIENTE", "NOMBRE CLIENTE", "NOMBRE"]);
+            const idxDniCol = getColumnIndex(headers, ["DNI CUIT", "DNI", "CUIT", "CUIL", "DOCUMENTO"]);
+            const idxDomicilioCol = getColumnIndex(headers, ["DOMICILIO", "DIRECCION", "CALLE", "UBICACION"]);
+
+            let idxNombreCliente = idxNombreAp !== -1 ? idxNombreAp : idxClienteCol;
+            let idxDniCliente = idxDniCol;
+            if (idxDniCliente === -1 && idxNombreAp !== -1 && idxClienteCol !== -1) {
+                idxDniCliente = idxClienteCol;
+            }
+
+            const idxPoliza = getColumnIndex(headers, ["N DE POLIZA", "NRO DE POLIZA", "NUMERO DE POLIZA", "POLIZA", "NRO POLIZA", "REFERENCIA"]);
+            const idxCertificado = getColumnIndex(headers, ["CERTIFICADO", "NRO CERTIFICADO", "CERT"]);
+            const idxRamo = getColumnIndex(headers, ["RAMO", "COD RAMO", "CODIGO RAMO"]);
+            const idxProducto = getColumnIndex(headers, ["PRODUCTO", "PLAN", "COBERTURA"]);
+            const idxPatente = getColumnIndex(headers, ["PATENTE", "DOMINIO"]);
+            const idxRiesgo = getColumnIndex(headers, ["RIESGO", "DATOS DEL RIESGO", "VEHICULO", "BIEN ASEGURADO", "DESCRIPCION"]);
+            const idxInicio = getColumnIndex(headers, ["FECHA INICIO VIGENCIA", "INICIO VIGENCIA", "FECHA INICIO", "INICIO", "DESDE"]);
+            const idxFin = getColumnIndex(headers, ["FECHA FIN VIGENCIA", "FIN VIGENCIA", "FECHA FIN", "FIN", "VENCIMIENTO", "HASTA"]);
+
+            let clientesActuales = DB.getClientes();
+            let polizasActuales = DB.getPolizas();
+            let polizasNuevas = 0;
+            let clientesNuevos = 0;
+
+            for (let i = headerIdx + 1; i < rows.length; i++) {
+                const r = rows[i];
+                if (!Array.isArray(r) || r.every(cell => String(cell || "").trim() === "")) continue;
+
+                const rawPoliza = idxPoliza !== -1 ? String(r[idxPoliza] || "").trim() : "";
+                if (!rawPoliza || /^total/i.test(rawPoliza)) continue;
+
+                const rawCert = idxCertificado !== -1 ? String(r[idxCertificado] || "").trim() : "";
+                const numPoliza = rawCert && rawCert !== "0" && rawCert !== "1"
+                    ? `${rawPoliza} (Cert. ${rawCert})`
+                    : rawPoliza;
+
+                let nombreCli = idxNombreCliente !== -1 ? String(r[idxNombreCliente] || "").trim() : "";
+                let dniCli = idxDniCliente !== -1 ? String(r[idxDniCliente] || "").trim() : "";
+                const domicilioCli = idxDomicilioCol !== -1 ? String(r[idxDomicilioCol] || "").trim() : "";
+
+                if (!nombreCli && dniCli) {
+                    nombreCli = `Cliente ${dniCli}`;
+                }
+                if (!nombreCli) continue;
+
+                const rawRamo = idxRamo !== -1 ? r[idxRamo] : "";
+                const producto = idxProducto !== -1 ? String(r[idxProducto] || "").trim() : "";
+                const patente = idxPatente !== -1 ? String(r[idxPatente] || "").trim() : "";
+                const riesgoDesc = idxRiesgo !== -1 ? String(r[idxRiesgo] || "").trim() : "";
+                const inicioVig = idxInicio !== -1 ? parseExcelDate(r[idxInicio]) : "";
+                const finVig = idxFin !== -1 ? parseExcelDate(r[idxFin]) : "";
+
+                const normDni = dniCli.replace(/[^0-9A-Z]/gi, "").toUpperCase();
+                let cliente = clientesActuales.find(c => {
+                    const cNormDni = String(c.dni || "").replace(/[^0-9A-Z]/gi, "").toUpperCase();
+                    return (normDni && normDni !== "SINDNI" && cNormDni === normDni) ||
+                           String(c.nombre || "").trim().toUpperCase() === nombreCli.toUpperCase();
+                });
+
+                if (!cliente) {
+                    cliente = {
+                        id: nextUid("CLI"),
+                        nombre: nombreCli,
+                        dni: dniCli || "Sin DNI",
+                        domicilio: domicilioCli,
+                        telefono: "",
+                        mail: "",
+                        nota: ""
+                    };
+                    clientesActuales.push(cliente);
+                    clientesNuevos++;
+                } else if (domicilioCli && !cliente.domicilio) {
+                    cliente.domicilio = domicilioCli;
+                }
+
+                const uniquePolKey = `${compania.toUpperCase()}|${numPoliza.toUpperCase()}`;
+                const yaExiste = polizasActuales.some(p =>
+                    `${String(p.compania || "").toUpperCase()}|${String(p.numero || "").toUpperCase()}` === uniquePolKey
+                );
+                if (yaExiste) continue;
+
+                const ramoLabel = resolveRamoLabel(rawRamo, producto);
+                const datosBien = buildBienFromRow(ramoLabel, riesgoDesc, patente, producto, rawRamo);
+
+                polizasActuales.push({
+                    id: nextUid("POL"),
+                    clienteId: cliente.id,
+                    clienteNombre: cliente.nombre,
+                    clienteDni: cliente.dni,
+                    clienteTelefono: cliente.telefono,
+                    clienteMail: cliente.mail,
+                    clienteDomicilio: cliente.domicilio,
+                    clienteNota: cliente.nota || "",
+                    compania,
+                    numero: numPoliza,
+                    pago: pagoDefault,
+                    vencimientoEfectivo: "",
+                    avisoCobranzaActivo: true,
+                    notaCobranza: "",
+                    estado: "VIGENTE",
+                    motivoAnulacion: "",
+                    fechaAnulacion: "",
+                    nota: "",
+                    inicioVigencia: inicioVig,
+                    finVigencia: finVig,
+                    bien: datosBien,
+                    noRenovacionAuto: false
+                });
+                polizasNuevas++;
+            }
+
+            DB.saveAllClientes(clientesActuales);
+            DB.saveAllPolizas(polizasActuales);
+
+            e.target.reset();
+            closeModal("modal-masiva");
+            initApp();
+
+            const incompletosCount = clientesActuales.filter(isClienteIncompleto).length;
+            let msg = `Importación finalizada:\n• ${polizasNuevas} póliza(s) cargada(s).\n• ${clientesNuevos} cliente(s) nuevo(s) creado(s).`;
+            if (incompletosCount > 0) {
+                msg += `\n\nATENCIÓN: Hay ${incompletosCount} cliente(s) con datos faltantes (domicilio, teléfono o mail). Usa el aviso superior para completarlos o eliminarlos.`;
+            }
+            alert(msg);
+
+        } catch (err) {
+            console.error(err);
+            alert("Hubo un error al procesar el archivo Excel. Verifica que sea un archivo .xlsx o .xls válido.");
+        }
+    };
+
+    reader.readAsArrayBuffer(file);
+});
+
+function parseExcelDate(val) {
+    if (!val) return "";
+    if (val instanceof Date && !isNaN(val)) {
+        const y = val.getFullYear();
+        const m = String(val.getMonth() + 1).padStart(2, "0");
+        const d = String(val.getDate()).padStart(2, "0");
+        return `${y}-${m}-${d}`;
+    }
+    if (typeof val === "number") {
+        const utcDays = Math.floor(val - 25569);
+        const date = new Date(utcDays * 86400 * 1000);
+        const y = date.getUTCFullYear();
+        const m = String(date.getUTCMonth() + 1).padStart(2, "0");
+        const d = String(date.getUTCDate()).padStart(2, "0");
+        return `${y}-${m}-${d}`;
+    }
+    const str = String(val).trim();
+    if (str.includes("/")) {
+        const parts = str.split(" ")[0].split("/");
+        if (parts.length === 3) {
+            const [d, m, y] = parts;
+            return `${y.length === 2 ? "20" + y : y}-${m.padStart(2, "0")}-${d.padStart(2, "0")}`;
+        }
+    }
+    if (/^\d{4}-\d{2}-\d{2}/.test(str)) {
+        return str.slice(0, 10);
+    }
+    return "";
+}
+
+function escapeHtml(str) { return String(str || "") .replace(/&/g, "&amp;") .replace(/</g, "&lt;") .replace(/>/g, "&gt;") .replace(/"/g, "&quot;") .replace(/'/g, "&#39;"); }
+function escapeAttr(str) {
+    return String(str || "").replace(/\\/g, "\\\\").replace(/'/g, "\\'");
+}
+
+// ==========================================
+// 7. RENDERIZADO, BUSCADOR, FILTROS Y ORDEN DE PÓLIZAS
+// ==========================================
+document.getElementById("search-input").addEventListener("input", renderPolizas);
+
+function setQuickFilter(filterKey, btnEl) {
+    currentQuickFilter = filterKey;
+    document.querySelectorAll("#view-polizas .quick-filters .chip-btn").forEach(b => b.classList.remove("active"));
+    if (btnEl) btnEl.classList.add("active");
+    renderPolizas();
+}
+
+function goToCobranzaEfectivo() {
+    switchMainTab("polizas");
+    const chip = document.querySelector('#view-polizas .chip-btn[data-quick="EFECTIVO"]');
+    setQuickFilter("EFECTIVO", chip);
+}
+
+function getDaysUntilDate(dateStr) {
+    if (!dateStr) return null;
+    const parts = dateStr.split("-");
+    if (parts.length !== 3) return null;
+    const [y, m, d] = parts.map(Number);
+    const target = new Date(y, m - 1, d);
+    const hoy = new Date();
+    hoy.setHours(0, 0, 0, 0);
+    return Math.ceil((target - hoy) / (1000 * 60 * 60 * 24));
+}
+
+function getEffectiveCobranzaDate(p) {
+    return p.vencimientoEfectivo || p.finVigencia || "";
+}
+
+function isCobranzaVenceHoy(p) {
+    if (p.estado === "ANULADA") return false;
+    if (!String(p.pago || "").toLowerCase().includes("efectivo")) return false;
+    const targetDate = getEffectiveCobranzaDate(p);
+    if (!targetDate) return false;
+    const days = getDaysUntilDate(targetDate);
+    return days === 0;
+}
+
+function getFilteredAndSortedPolizas() {
+    const searchTerm = document.getElementById("search-input").value.toLowerCase().trim();
+    const sortMode = document.getElementById("sort-polizas").value;
+    const polizas = DB.getPolizas();
+
+    const filtradas = polizas.filter(p => {
+        const matchCompania = currentCompanyFilter === "TODAS" || p.compania === currentCompanyFilter;
+        const patente = p.bien && p.bien.patente ? p.bien.patente.toLowerCase() : "";
+        const notaPol = String(p.nota || "").toLowerCase();
+        const notaCli = String(p.clienteNota || "").toLowerCase();
+        const notaCob = String(p.notaCobranza || "").toLowerCase();
+
+        const matchTexto =
+            String(p.numero || "").toLowerCase().includes(searchTerm) ||
+            String(p.clienteDni || "").toLowerCase().includes(searchTerm) ||
+            String(p.clienteNombre || "").toLowerCase().includes(searchTerm) ||
+            patente.includes(searchTerm) ||
+            notaPol.includes(searchTerm) ||
+            notaCli.includes(searchTerm) ||
+            notaCob.includes(searchTerm);
+
+        if (!matchCompania || !matchTexto) return false;
+
+        if (currentQuickFilter === "VIGENTES") {
+            return p.estado !== "ANULADA";
+        }
+        if (currentQuickFilter === "ANULADAS") {
+            return p.estado === "ANULADA";
+        }
+        if (currentQuickFilter === "PROXIMAS") {
+            if (p.estado === "ANULADA") return false;
+            const days = getDaysUntilDate(p.finVigencia);
+            return days !== null && days >= 0 && days <= 30;
+        }
+        if (currentQuickFilter === "EFECTIVO") {
+            return String(p.pago || "").toLowerCase().includes("efectivo");
+        }
+        if (currentQuickFilter === "VENCE_HOY_EFECTIVO") {
+            return isCobranzaVenceHoy(p);
+        }
+
+        return true;
+    });
+
+    if (sortMode === "ALFABETICO_ASC") {
+        filtradas.sort((a, b) => String(a.clienteNombre || "").localeCompare(String(b.clienteNombre || ""), "es"));
+    } else if (sortMode === "ALFABETICO_DESC") {
+        filtradas.sort((a, b) => String(b.clienteNombre || "").localeCompare(String(a.clienteNombre || ""), "es"));
+    } else if (sortMode === "VENCIMIENTO_ASC") {
+        filtradas.sort((a, b) => {
+            if (!a.finVigencia && !b.finVigencia) return 0;
+            if (!a.finVigencia) return 1;
+            if (!b.finVigencia) return -1;
+            return a.finVigencia.localeCompare(b.finVigencia);
+        });
+    }
+
+    return filtradas;
+}
+
+function getPolizaSiniestroBadgeHtml(polizaId) {
+    const siniestros = DB.getSiniestros().filter(s => s.polizaId === polizaId);
+    if (siniestros.length === 0) return "";
+
+    const hasActive = siniestros.some(s => s.estado === "EN_CURSO");
+    if (hasActive) {
+        return `<span class="siniestro-flag siniestro-flag-active" title="Tiene siniestro en curso"><i class="fa-solid fa-car-burst"></i> Siniestro activo</span>`;
+    }
+
+    const hasResolved = siniestros.some(s => s.estado === "RESUELTO");
+    if (hasResolved) {
+        return `<span class="siniestro-flag siniestro-flag-resolved" title="Tuvo siniestro resuelto"><i class="fa-solid fa-circle-check"></i> Siniestro resuelto</span>`;
+    }
+
+    return `<span class="siniestro-flag siniestro-flag-resolved" title="Siniestro cerrado"><i class="fa-solid fa-file-circle-check"></i> Siniestro cerrado</span>`;
+}
+
+function renderPolizas() {
+    const tbody = document.getElementById("policies-tbody");
+    const filtradas = getFilteredAndSortedPolizas();
+    const clientesMap = new Map(DB.getClientes().map(c => [c.id, c]));
+
+    tbody.innerHTML = "";
+
+    if (filtradas.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="9" style="text-align:center; padding: 2rem; color: #6b7280;">No se encontraron pólizas registradas con esos criterios.</td></tr>`;
+        updatePolizasBulkBar();
+        syncSelectAllPolizasCheckbox();
+        return;
+    }
+
+    filtradas.forEach(p => {
+        let badgeClass = "badge-other-company";
+        if (p.compania === "San Cristóbal") badgeClass = "badge-sc";
+        if (p.compania === "Sancor") badgeClass = "badge-sancor";
+        if (p.compania === "Mercantil Andina") badgeClass = "badge-ma";
+
+        let resumenBien = "";
+        if (p.bien.tipo === "Automotor") {
+            const vehiculo = `${p.bien.marca || ""} ${p.bien.modelo || ""}`.trim() || "Vehículo";
+            resumenBien = `<strong>${escapeHtml(vehiculo)}</strong> ${p.bien.anio ? `(${escapeHtml(p.bien.anio)})` : ""}<br><small>Patente: ${escapeHtml(p.bien.patente || "S/D")}</small>`;
+        } else if (p.bien.tipo === "Casa / Hogar") {
+            resumenBien = `<strong>Hogar / Casa</strong><br><small>${escapeHtml(p.bien.domicilio || "-")}</small>`;
+        } else if (p.bien.tipo === "Negocio / Comercio") {
+            resumenBien = `<strong>Negocio (${escapeHtml(p.bien.rubro || "-")})</strong><br><small>${escapeHtml(p.bien.domicilio || "-")}</small>`;
+        } else {
+            resumenBien = `<strong>${escapeHtml(p.bien.detalle || p.bien.tipo || "Riesgo")}</strong>`;
+        }
+
+        const cliObj = clientesMap.get(p.clienteId);
+        const faltaDatoIcon = cliObj && isClienteIncompleto(cliObj)
+            ? ` <i class="fa-solid fa-circle-exclamation" style="color:#f59e0b; cursor:pointer;" title="Cliente con datos faltantes (clic para editar)" onclick="openClienteModal('${cliObj.id}')"></i>`
+            : "";
+
+        const notaCombined = p.nota || (cliObj && cliObj.nota) || p.clienteNota || "";
+        const notaHtml = notaCombined
+            ? `<div class="note-preview"><i class="fa-regular fa-note-sticky"></i> ${escapeHtml(notaCombined)}</div>`
+            : "";
+
+        const siniestroFlagHtml = getPolizaSiniestroBadgeHtml(p.id);
+
+        const daysLeft = getDaysUntilDate(p.finVigencia);
+        let finClass = "fin-vigencia-tag";
+        if (daysLeft !== null) {
+            if (daysLeft < 0) finClass += " fin-vigencia-expired";
+            else if (daysLeft <= 30) finClass += " fin-vigencia-soon";
+        }
+
+        const isEfectivo = String(p.pago || "").toLowerCase().includes("efectivo");
+        const venceHoyCob = isCobranzaVenceHoy(p);
+        const cobDate = getEffectiveCobranzaDate(p);
+        let pagoExtraHtml = "";
+        if (isEfectivo) {
+            if (venceHoyCob) {
+                pagoExtraHtml = `<div class="cobranza-today-tag"><i class="fa-solid fa-bell"></i> Esta póliza vence hoy, ver pagos</div>`;
+            } else if (cobDate) {
+                pagoExtraHtml = `<div class="muted-text" style="font-size:0.72rem; margin-top:0.2rem;">Vto. pago: ${formatDate(cobDate)}</div>`;
+            }
+            if (p.notaCobranza) {
+                pagoExtraHtml += `<div class="note-preview">${escapeHtml(p.notaCobranza)}</div>`;
+            }
+        }
+
+        let estadoAvisoHtml = "";
+        if (p.estado === "ANULADA") {
+            estadoAvisoHtml = `
+                <span class="badge badge-anulada"><i class="fa-solid fa-ban"></i> Anulada</span>
+                <div class="muted-text" style="font-size:0.72rem; margin-top:0.2rem;">${escapeHtml(p.motivoAnulacion || "Sin motivo")} (${formatDate(p.fechaAnulacion)})</div>
+            `;
+        } else {
+            estadoAvisoHtml = p.noRenovacionAuto
+                ? `<span class="badge badge-manual"><i class="fa-solid fa-clock"></i> Manual (15d)</span>`
+                : `<span class="badge badge-auto">Vigente • Auto</span>`;
+        }
+
+        const checked = selectedPolizaIds.has(p.id) ? "checked" : "";
+
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+            <td class="col-check">
+                <input type="checkbox" ${checked} onchange="togglePolizaSelection('${p.id}', this.checked)">
+            </td>
+            <td><span class="badge ${badgeClass}">${escapeHtml(p.compania)}</span></td>
+            <td>
+                <strong>${escapeHtml(p.numero)}</strong>
+                ${siniestroFlagHtml ? `<br>${siniestroFlagHtml}` : ""}
+            </td>
+            <td>
+                ${escapeHtml(p.clienteNombre)}${faltaDatoIcon}<br>
+                <small>DNI/CUIT: ${escapeHtml(p.clienteDni)}</small>
+                ${notaHtml ? `<br>${notaHtml}` : ""}
+            </td>
+            <td>${resumenBien}</td>
+            <td>
+                <small>Inicio: ${formatDate(p.inicioVigencia)}</small><br>
+                <span class="${finClass}" title="Fecha de fin de vigencia"><i class="fa-regular fa-calendar-xmark"></i> Fin: ${formatDate(p.finVigencia)}</span>
+            </td>
+            <td>
+                ${escapeHtml(p.pago)}
+                ${pagoExtraHtml}
+            </td>
+            <td>${estadoAvisoHtml}</td>
+            <td>
+                <div class="actions-cell">
+                    <button class="btn-primary btn-xs" onclick="verDetalle('${p.id}')" title="Ver ficha completa">
+                        <i class="fa-solid fa-eye"></i>
+                    </button>
+                    <button class="btn-outline-dark btn-xs" onclick="openPolizaModal('${p.id}')" title="Editar póliza">
+                        <i class="fa-solid fa-pen"></i>
+                    </button>
+                    ${p.estado === "ANULADA"
+                        ? `<button class="btn-secondary btn-xs" onclick="reactivarPoliza('${p.id}')" title="Marcar como Vigente"><i class="fa-solid fa-rotate-left"></i></button>`
+                        : `<button class="btn-outline btn-xs" onclick="openAnularPolizaModal('${p.id}')" title="Marcar como Anulada" style="color:#d97706; border-color:#fde68a;"><i class="fa-solid fa-ban"></i></button>`
+                    }
+                    <button class="btn-outline btn-xs" onclick="eliminarPoliza('${p.id}')" title="Eliminar" style="color:#ef4444; border-color:#fecaca;">
+                        <i class="fa-solid fa-trash"></i>
+                    </button>
+                </div>
+            </td>
+        `;
+        tbody.appendChild(tr);
+    });
+
+    updatePolizasBulkBar();
+    syncSelectAllPolizasCheckbox();
+}
+
+// ==========================================
+// 8. AVISOS DE COBRANZA EN EFECTIVO Y RENOVACIÓN
+// ==========================================
+function checkCobranzaEfectivo() {
+    const polizas = DB.getPolizas();
+    const panel = document.getElementById("cobranza-alerts-panel");
+    const list = document.getElementById("cobranza-alerts-list");
+    if (!panel || !list) return;
+
+    const items = polizas.filter(p => {
+        if (p.estado === "ANULADA") return false;
+        if (!String(p.pago || "").toLowerCase().includes("efectivo")) return false;
+        if (p.avisoCobranzaActivo === false) return false;
+        const targetDate = getEffectiveCobranzaDate(p);
+        const days = getDaysUntilDate(targetDate);
+        return days !== null && days >= -2 && days <= 5;
+    });
+
+    if (items.length === 0) {
+        panel.classList.add("hidden");
+        return;
+    }
+
+    panel.classList.remove("hidden");
+    list.innerHTML = "";
+
+    items.forEach(p => {
+        const targetDate = getEffectiveCobranzaDate(p);
+        const days = getDaysUntilDate(targetDate);
+        const isToday = days === 0;
+        const msgEstado = isToday
+            ? `<strong style="color:#047857;">Esta póliza vence hoy, ver pagos</strong>`
+            : days < 0
+                ? `<strong style="color:#dc2626;">Venció hace ${Math.abs(days)} día(s) — Ver pagos</strong>`
+                : `Vence en <strong>${days} día(s)</strong> (${formatDate(targetDate)})`;
+
+        const card = document.createElement("div");
+        card.className = `alert-card ${isToday ? "alert-card-today" : ""}`;
+        card.innerHTML = `
+            <div>
+                <strong>${escapeHtml(p.clienteNombre)}</strong> (${escapeHtml(p.compania)})<br>
+                <small>Póliza #${escapeHtml(p.numero)} • Efectivo</small><br>
+                <span>${msgEstado}</span>
+                ${p.notaCobranza ? `<div class="muted-text" style="font-size:0.72rem;">${escapeHtml(p.notaCobranza)}</div>` : ""}
+            </div>
+            <button class="btn-secondary btn-xs" onclick="verDetalle('${p.id}')">Ver pagos</button>
+        `;
+        list.appendChild(card);
+    });
+}
+
+function checkRenovaciones() {
+    const polizas = DB.getPolizas();
+    const alertsPanel = document.getElementById("alerts-panel");
+    const alertsList = document.getElementById("alerts-list");
+
+    const proximasAVencer = polizas.filter(p => {
+        if (p.estado === "ANULADA") return false;
+        if (!p.noRenovacionAuto || !p.finVigencia) return false;
+        const diffDays = getDaysUntilDate(p.finVigencia);
+        return diffDays !== null && diffDays <= 15 && diffDays >= -5;
+    });
+
+    if (proximasAVencer.length === 0) {
+        alertsPanel.classList.add("hidden");
+        return;
+    }
+
+    alertsPanel.classList.remove("hidden");
+    alertsList.innerHTML = "";
+
+    proximasAVencer.forEach(p => {
+        const diffDays = getDaysUntilDate(p.finVigencia);
+
+        const textoDias = diffDays < 0
+            ? `<strong style="color:#dc2626;">Venció hace ${Math.abs(diffDays)} día(s)</strong>`
+            : diffDays === 0
+                ? `<strong style="color:#dc2626;">¡Vence HOY!</strong>`
+                : `Faltan <strong>${diffDays} día(s)</strong>`;
+
+        const card = document.createElement("div");
+        card.className = "alert-card";
+        card.innerHTML = `
+            <div>
+                <strong>${escapeHtml(p.clienteNombre)}</strong> (${escapeHtml(p.compania)})<br>
+                <small>Póliza: ${escapeHtml(p.numero)} | Vence: ${formatDate(p.finVigencia)}</small><br>
+                <span>${textoDias} — Pedir renovación</span>
+            </div>
+            <button class="btn-primary btn-xs" onclick="verDetalle('${p.id}')">Ver</button>
+        `;
+        alertsList.appendChild(card);
+    });
+}
+
+// ==========================================
+// 9. DETALLE Y ELIMINACIÓN DE PÓLIZAS
+// ==========================================
+function verDetalle(id) {
+    const p = DB.getPolizas().find(item => item.id === id);
+    if (!p) return;
+
+    const cliObj = DB.getClientes().find(c => c.id === p.clienteId);
+    const notaCli = (cliObj && cliObj.nota) || p.clienteNota || "";
+
+    let bienHtml = "";
+    if (p.bien.tipo === "Automotor") {
+        bienHtml = `
+            <p><strong>Tipo de Bien:</strong> Automotor / Moto</p>
+            <p><strong>Vehículo:</strong> ${escapeHtml(p.bien.marca || "")} ${escapeHtml(p.bien.modelo || "")} ${p.bien.anio ? `(${escapeHtml(p.bien.anio)})` : ""}</p>
+            <p><strong>Patente:</strong> ${escapeHtml(p.bien.patente || "Sin informar")}</p>
+            <p><strong>Motor:</strong> ${escapeHtml(p.bien.motor || "-")} | <strong>Chasis:</strong> ${escapeHtml(p.bien.chasis || "-")}</p>
+            <p><strong>Cobertura:</strong> ${escapeHtml(p.bien.cobertura || "-")}</p>
+        `;
+    } else if (p.bien.tipo === "Casa / Hogar") {
+        bienHtml = `
+            <p><strong>Tipo de Bien:</strong> Casa / Hogar</p>
+            <p><strong>Domicilio Asegurado:</strong> ${escapeHtml(p.bien.domicilio || "-")}</p>
+        `;
+    } else if (p.bien.tipo === "Negocio / Comercio") {
+        bienHtml = `
+            <p><strong>Tipo de Bien:</strong> Negocio / Comercio</p>
+            <p><strong>Rubro:</strong> ${escapeHtml(p.bien.rubro || "-")}</p>
+            <p><strong>Domicilio Comercial:</strong> ${escapeHtml(p.bien.domicilio || "-")}</p>
+        `;
+    } else {
+        bienHtml = `
+            <p><strong>Riesgo:</strong> ${escapeHtml(p.bien.detalle || p.bien.tipo || "-")}</p>
+        `;
+    }
+
+    const estadoDetalle = p.estado === "ANULADA"
+        ? `<span class="badge badge-anulada">Anulada — ${escapeHtml(p.motivoAnulacion || "Sin motivo")} (${formatDate(p.fechaAnulacion)})</span>`
+        : `<span class="badge badge-auto">Vigente</span>`;
+
+    const cobDate = getEffectiveCobranzaDate(p);
+    const efectivoDetalle = String(p.pago || "").toLowerCase().includes("efectivo")
+        ? `<p><strong>Vencimiento / Cobranza Efectivo:</strong> ${formatDate(cobDate)} ${isCobranzaVenceHoy(p) ? "<span class='cobranza-today-tag'>Esta póliza vence hoy, ver pagos</span>" : ""} ${p.notaCobranza ? `— <em>${escapeHtml(p.notaCobranza)}</em>` : ""}</p>`
+        : "";
+
+    document.getElementById("detalle-body").innerHTML = `
+        <p><strong>Compañía:</strong> ${escapeHtml(p.compania)} ${estadoDetalle}</p>
+        <p><strong>Número de Póliza:</strong> ${escapeHtml(p.numero)}</p>
+        <p><strong>Vigencia:</strong> Del ${formatDate(p.inicioVigencia)} al <strong>${formatDate(p.finVigencia)}</strong></p>
+        <p><strong>Forma de Pago:</strong> ${escapeHtml(p.pago)}</p>
+        ${efectivoDetalle}
+        <p><strong>Renovación:</strong> ${p.noRenovacionAuto ? "NO Automática (Aviso 15 días antes)" : "Automática"}</p>
+        <p><strong>Nota de Póliza:</strong> ${p.nota ? escapeHtml(p.nota) : "<span class='muted-text'>Sin nota</span>"}</p>
+        <hr>
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+            <h4>Datos del Asegurado</h4>
+            <button class="btn-outline-dark btn-xs" onclick="closeModal('modal-detalle'); openClienteModal('${p.clienteId}')">
+                <i class="fa-solid fa-user-pen"></i> Editar Cliente
+            </button>
+        </div>
+        <p><strong>Nombre y Apellido:</strong> ${escapeHtml(p.clienteNombre)}</p>
+        <p><strong>DNI / CUIT:</strong> ${escapeHtml(p.clienteDni)}</p>
+        <p><strong>Teléfono:</strong> ${p.clienteTelefono ? escapeHtml(p.clienteTelefono) : "<span style='color:#d97706;'>Falta cargar</span>"}</p>
+        <p><strong>Email:</strong> ${p.clienteMail ? escapeHtml(p.clienteMail) : "<span style='color:#d97706;'>Falta cargar</span>"}</p>
+        <p><strong>Domicilio:</strong> ${p.clienteDomicilio ? escapeHtml(p.clienteDomicilio) : "<span style='color:#d97706;'>Falta cargar</span>"}</p>
+        <p><strong>Nota de Cliente:</strong> ${notaCli ? escapeHtml(notaCli) : "<span class='muted-text'>Sin nota</span>"}</p>
+        <hr>
+        <h4>Datos del Riesgo Asegurado</h4>
+        ${bienHtml}
+    `;
+
+    document.getElementById("btn-detalle-editar").onclick = () => {
+        closeModal("modal-detalle");
+        openPolizaModal(p.id);
+    };
+
+    document.getElementById("btn-detalle-anular").onclick = () => {
+        closeModal("modal-detalle");
+        if (p.estado === "ANULADA") reactivarPoliza(p.id);
+        else openAnularPolizaModal(p.id);
+    };
+    document.getElementById("btn-detalle-anular").innerHTML = p.estado === "ANULADA"
+        ? `<i class="fa-solid fa-rotate-left"></i> Reactivar`
+        : `<i class="fa-solid fa-ban"></i> Anular`;
+
+    document.getElementById("btn-detalle-siniestro").onclick = () => {
+        closeModal("modal-detalle");
+        openSiniestroModal(null, p.id);
+    };
+
+    openModal("modal-detalle");
+}
+
+function eliminarPoliza(id) {
+    if (confirm("¿Seguro que desea eliminar esta póliza?")) {
+        selectedPolizaIds.delete(id);
+        DB.deletePoliza(id);
+        renderPolizas();
+        renderClientesPage();
+        renderCompaniasWorkspace();
+        checkRenovaciones();
+        checkCobranzaEfectivo();
+    }
+}
+
+function formatDate(dateStr) {
+    if (!dateStr) return "-";
+    const [y, m, d] = dateStr.split("-");
+    if (!y || !m || !d) return dateStr;
+    return `${d}/${m}/${y}`;
+}
+
+// ==========================================
+// 10. GESTIÓN DE SINIESTROS Y AVISOS DE SEGUIMIENTO
+// ==========================================
+document.getElementById("search-siniestros").addEventListener("input", renderSiniestros);
+
+function setSiniestroStatusFilter(status, btnEl) {
+    currentSiniestroStatusFilter = status;
+    document.querySelectorAll("[data-siniestro-status]").forEach(b => {
+        b.classList.toggle("active", b.dataset.siniestroStatus === status);
+    });
+    renderSiniestros();
+}
+
+function populateSiniestroCompanyFilter() {
+    const sel = document.getElementById("filter-siniestro-compania");
+    if (!sel) return;
+    const prev = sel.value || "TODAS";
+    const allCompanias = new Set([
+        ...DB.getCompanias(),
+        ...DB.getPolizas().map(p => p.compania).filter(Boolean),
+        ...DB.getSiniestros().map(s => s.compania).filter(Boolean)
+    ]);
+
+    sel.innerHTML = `<option value="TODAS">Todas las compañías</option>`;
+    Array.from(allCompanias).forEach(comp => {
+        const opt = document.createElement("option");
+        opt.value = comp;
+        opt.textContent = comp;
+        if (comp === prev) opt.selected = true;
+        sel.appendChild(opt);
+    });
+}
+
+function updateSiniestrosBadge() {
+    const badge = document.getElementById("siniestros-open-badge");
+    const openCount = DB.getSiniestros().filter(s => s.estado === "EN_CURSO").length;
+    if (openCount > 0) {
+        badge.textContent = openCount;
+        badge.classList.remove("hidden");
+    } else {
+        badge.classList.add("hidden");
+    }
+}
+
+function checkSiniestrosAvisos() {
+    const panel = document.getElementById("siniestros-alerts-panel");
+    const list = document.getElementById("siniestros-alerts-list");
+    if (!panel || !list) return;
+
+    const pendientes = DB.getSiniestros().filter(s =>
+        s.estado === "EN_CURSO" &&
+        s.avisoTexto &&
+        String(s.avisoTexto).trim() !== "" &&
+        !s.avisoResuelto
+    );
+
+    if (pendientes.length === 0) {
+        panel.classList.add("hidden");
+        return;
+    }
+
+    panel.classList.remove("hidden");
+    list.innerHTML = "";
+
+    pendientes.forEach(s => {
+        const days = getDaysUntilDate(s.avisoFecha);
+        const fechaLabel = s.avisoFecha
+            ? (days === 0 ? `<strong style="color:#dc2626;">Hoy (${formatDate(s.avisoFecha)})</strong>` : days < 0 ? `<strong style="color:#dc2626;">Vencido (${formatDate(s.avisoFecha)})</strong>` : `Para el ${formatDate(s.avisoFecha)}`)
+            : "Seguimiento pendiente";
+
+        const card = document.createElement("div");
+        card.className = "alert-card";
+        card.innerHTML = `
+            <div>
+                <strong><i class="fa-solid fa-bell" style="color:#d97706;"></i> ${escapeHtml(s.avisoTexto)}</strong><br>
+                <small>Sin. #${escapeHtml(s.numero)} • ${escapeHtml(s.clienteNombre)} (${escapeHtml(s.compania)})</small><br>
+                <span>${fechaLabel}</span>
+            </div>
+            <div class="actions-cell">
+                <button class="btn-outline-dark btn-xs" onclick="openSiniestroModal('${s.id}')" title="Editar"><i class="fa-solid fa-pen"></i></button>
+                <button class="btn-secondary btn-xs" onclick="marcarAvisoSiniestroResuelto('${s.id}')" title="Marcar hecho"><i class="fa-solid fa-check"></i></button>
+            </div>
+        `;
+        list.appendChild(card);
+    });
+}
+
+function marcarAvisoSiniestroResuelto(siniestroId) {
+    const updated = DB.getSiniestros().map(s => {
+        if (s.id === siniestroId) {
+            return { ...s, avisoResuelto: true };
+        }
+        return s;
+    });
+    DB.saveAllSiniestros(updated);
+    renderSiniestros();
+    checkSiniestrosAvisos();
+}
+
+function openSiniestroModal(siniestroId = null, prefillPolizaId = "") {
+    const form = document.getElementById("form-siniestro");
+    form.reset();
+    document.getElementById("sin-id").value = "";
+
+    const clientes = DB.getClientes().sort((a, b) => a.nombre.localeCompare(b.nombre));
+    const sinCliSel = document.getElementById("sin-cliente");
+    sinCliSel.innerHTML = `<option value="">Seleccione un cliente...</option>`;
+    clientes.forEach(c => {
+        const opt = document.createElement("option");
+        opt.value = c.id;
+        opt.textContent = `${c.nombre} (${c.dni})`;
+        sinCliSel.appendChild(opt);
+    });
+
+    const companias = new Set([...DB.getCompanias(), ...DB.getPolizas().map(p => p.compania).filter(Boolean)]);
+    const sinCompSel = document.getElementById("sin-compania");
+    sinCompSel.innerHTML = `<option value="">Seleccione compañía...</option>`;
+    Array.from(companias).forEach(comp => {
+        const opt = document.createElement("option");
+        opt.value = comp;
+        opt.textContent = comp;
+        sinCompSel.appendChild(opt);
+    });
+
+    if (siniestroId) {
+        const s = DB.getSiniestros().find(item => item.id === siniestroId);
+        if (!s) return;
+        document.getElementById("modal-siniestro-title").innerHTML = `<i class="fa-solid fa-pen"></i> Editar Siniestro N° ${escapeHtml(s.numero)}`;
+        document.getElementById("sin-id").value = s.id;
+        sinCliSel.value = s.clienteId;
+        sinCompSel.value = s.compania;
+        populateSiniestroPolizaOptions(s.clienteId, s.compania, s.polizaId);
+        document.getElementById("sin-numero").value = s.numero;
+        document.getElementById("sin-fecha").value = s.fecha;
+        document.getElementById("sin-estado").value = s.estado;
+        document.getElementById("sin-detalle").value = s.detalle || "";
+        document.getElementById("sin-aviso-texto").value = s.avisoTexto || "";
+        document.getElementById("sin-aviso-fecha").value = s.avisoFecha || "";
+        document.getElementById("sin-aviso-resuelto").checked = !!s.avisoResuelto;
+    } else {
+        document.getElementById("modal-siniestro-title").innerHTML = `<i class="fa-solid fa-car-burst"></i> Nuevo Siniestro`;
+        document.getElementById("sin-fecha").value = new Date().toISOString().slice(0, 10);
+        document.getElementById("sin-estado").value = "EN_CURSO";
+        document.getElementById("sin-aviso-resuelto").checked = false;
+
+        if (prefillPolizaId) {
+            const pol = DB.getPolizas().find(p => p.id === prefillPolizaId);
+            if (pol) {
+                sinCliSel.value = pol.clienteId;
+                sinCompSel.value = pol.compania;
+                populateSiniestroPolizaOptions(pol.clienteId, pol.compania, pol.id);
+            } else {
+                populateSiniestroPolizaOptions("", "");
+            }
+        } else {
+            populateSiniestroPolizaOptions("", "");
         }
     }
 
-    const notes = document.getElementById('client-notes').value.trim();
-    const orderNum = Math.floor(1000 + Math.random() * 9000);
+    openModal("modal-siniestro");
+}
 
-    let text = `*NUEVO PEDIDO #${orderNum} - SIETE SOLES*\n`;
-    text += `---------------------------------\n`;
-    text += `*Cliente:* ${name}\n`;
-    text += `*Modalidad:* ${deliveryType === 'delivery' ? `Delivery (+$${configOtros.deliveryCost.toLocaleString('es-AR')})` : 'Retiro en Local'}\n`;
-    if (deliveryType === 'delivery') text += `*Dirección:* ${address}\n`;
-    text += `*Pago:* ${paymentMethod}\n`;
-    if (deliveryType === 'delivery' && paymentMethod === 'Efectivo') text += `*Paga con:* ${cashAmount}\n`;
-    if (notes) text += `*Notas:* ${notes}\n`;
-    text += `---------------------------------\n`;
-    text += `*DETALLE DEL PEDIDO:*\n`;
+function onSiniestroClienteChange() {
+    const cliId = document.getElementById("sin-cliente").value;
+    const comp = document.getElementById("sin-compania").value;
+    populateSiniestroPolizaOptions(cliId, comp);
+}
 
-    cart.forEach(item => {
-        text += `• ${item.qty}x ${item.name}`;
-        if (item.details) text += `\n   _${item.details}_`;
-        if (item.isMilaEnsalada && item.saladChoice) text += `\n   _Ensalada: ${item.saladChoice.trim()}_`;
-        if (item.isPastaComun && item.sauceOption) text += `\n   _Salsa: ${item.sauceOption}_`;
-        text += ` - $${(item.price * item.qty).toLocaleString('es-AR')}\n`;
+function onSiniestroCompaniaChange() {
+    const cliId = document.getElementById("sin-cliente").value;
+    const comp = document.getElementById("sin-compania").value;
+    populateSiniestroPolizaOptions(cliId, comp);
+}
+
+function populateSiniestroPolizaOptions(clienteId, compania, selectedPolizaId = "") {
+    const sel = document.getElementById("sin-poliza");
+    const polizas = DB.getPolizas().filter(p => {
+        const matchCli = !clienteId || p.clienteId === clienteId;
+        const matchComp = !compania || p.compania === compania;
+        return matchCli && matchComp;
     });
 
-    const subtotal = cart.reduce((acc, item) => acc + (item.price * item.qty), 0);
-    const deliveryCost = (deliveryType === 'delivery') ? configOtros.deliveryCost : 0;
-    const total = subtotal + deliveryCost;
+    sel.innerHTML = `<option value="">Seleccione una póliza...</option>`;
+    polizas.forEach(p => {
+        const opt = document.createElement("option");
+        opt.value = p.id;
+        opt.textContent = `Póliza ${p.numero} — ${p.compania} (${p.clienteNombre})`;
+        if (p.id === selectedPolizaId) opt.selected = true;
+        sel.appendChild(opt);
+    });
+}
 
-    text += `---------------------------------\n`;
-    text += `*Subtotal:* $${subtotal.toLocaleString('es-AR')}\n`;
-    if (deliveryCost > 0) text += `*Envío:* $${deliveryCost.toLocaleString('es-AR')}\n`;
-    text += `*TOTAL:* $${total.toLocaleString('es-AR')}\n`;
+document.getElementById("form-siniestro").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const clienteId = document.getElementById("sin-cliente").value;
+    const compania = document.getElementById("sin-compania").value;
+    const polizaId = document.getElementById("sin-poliza").value;
 
-    window.open(`https://wa.me/543464527827?text=${encodeURIComponent(text)}`, '_blank');
+    const cliente = DB.getClientes().find(c => c.id === clienteId);
+    const poliza = DB.getPolizas().find(p => p.id === polizaId);
+
+    if (!cliente || !compania || !poliza) {
+        alert("Seleccione cliente, compañía y póliza.");
+        return;
+    }
+
+    const existingId = document.getElementById("sin-id").value;
+    const siniestroData = {
+        id: existingId || nextUid("SIN"),
+        clienteId: cliente.id,
+        clienteNombre: cliente.nombre,
+        compania,
+        polizaId: poliza.id,
+        polizaNumero: poliza.numero,
+        numero: document.getElementById("sin-numero").value.trim(),
+        fecha: document.getElementById("sin-fecha").value,
+        estado: document.getElementById("sin-estado").value,
+        detalle: document.getElementById("sin-detalle").value.trim(),
+        avisoTexto: document.getElementById("sin-aviso-texto").value.trim(),
+        avisoFecha: document.getElementById("sin-aviso-fecha").value,
+        avisoResuelto: document.getElementById("sin-aviso-resuelto").checked
+    };
+
+    DB.upsertSiniestro(siniestroData);
+    closeModal("modal-siniestro");
+    renderSiniestros();
+    renderPolizas();
+    checkSiniestrosAvisos();
+});
+
+function renderSiniestros() {
+    updateSiniestrosBadge();
+    checkSiniestrosAvisos();
+    const tbody = document.getElementById("siniestros-tbody");
+    if (!tbody) return;
+
+    const term = document.getElementById("search-siniestros").value.toLowerCase().trim();
+    const compFilter = document.getElementById("filter-siniestro-compania").value || "TODAS";
+
+    const lista = DB.getSiniestros().filter(s => {
+        const matchStatus = currentSiniestroStatusFilter === "TODOS" || s.estado === currentSiniestroStatusFilter;
+        const matchComp = compFilter === "TODAS" || s.compania === compFilter;
+        const matchText =
+            String(s.numero || "").toLowerCase().includes(term) ||
+            String(s.polizaNumero || "").toLowerCase().includes(term) ||
+            String(s.clienteNombre || "").toLowerCase().includes(term) ||
+            String(s.detalle || "").toLowerCase().includes(term) ||
+            String(s.avisoTexto || "").toLowerCase().includes(term);
+
+        return matchStatus && matchComp && matchText;
+    });
+
+    tbody.innerHTML = "";
+    if (lista.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="7" style="text-align:center; padding: 2rem; color: #6b7280;">No hay siniestros para mostrar con estos filtros.</td></tr>`;
+        return;
+    }
+
+    lista.forEach(s => {
+        let estadoBadge = `<span class="badge badge-manual">En curso</span>`;
+        if (s.estado === "RESUELTO") {
+            estadoBadge = `<span class="badge badge-auto">Cerrado resuelto</span>`;
+        } else if (s.estado === "RECHAZADO") {
+            estadoBadge = `<span class="badge badge-rejected">Cerrado rechazado</span>`;
+        }
+
+        let avisoHtml = "";
+        if (s.avisoTexto) {
+            const avisoBadge = s.avisoResuelto
+                ? `<span class="badge badge-auto"><i class="fa-solid fa-check"></i> Aviso hecho: ${escapeHtml(s.avisoTexto)}</span>`
+                : `<span class="badge badge-warn"><i class="fa-solid fa-bell"></i> Aviso: ${escapeHtml(s.avisoTexto)}${s.avisoFecha ? ` (${formatDate(s.avisoFecha)})` : ""}</span>`;
+            avisoHtml = `<div style="margin-top:0.3rem;">${avisoBadge}</div>`;
+        }
+
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+            <td><strong>${escapeHtml(s.numero)}</strong></td>
+            <td>${formatDate(s.fecha)}</td>
+            <td>${escapeHtml(s.clienteNombre)}</td>
+            <td>
+                <strong>${escapeHtml(s.compania)}</strong><br>
+                <small>Póliza #${escapeHtml(s.polizaNumero)}</small>
+            </td>
+            <td>
+                ${s.detalle ? escapeHtml(s.detalle) : "<span class='muted-text'>-</span>"}
+                ${avisoHtml}
+            </td>
+            <td>${estadoBadge}</td>
+            <td>
+                <div class="actions-cell">
+                    <button class="btn-outline-dark btn-xs" onclick="openSiniestroModal('${s.id}')" title="Editar siniestro y aviso">
+                        <i class="fa-solid fa-pen"></i>
+                    </button>
+                    <button class="btn-outline btn-xs" onclick="eliminarSiniestro('${s.id}')" title="Eliminar siniestro" style="color:#ef4444; border-color:#fecaca;">
+                        <i class="fa-solid fa-trash"></i>
+                    </button>
+                </div>
+            </td>
+        `;
+        tbody.appendChild(tr);
+    });
+}
+
+function eliminarSiniestro(id) {
+    if (!confirm("¿Seguro que desea eliminar este siniestro?")) return;
+    DB.deleteSiniestro(id);
+    renderSiniestros();
+    renderPolizas();
+    checkSiniestrosAvisos();
 }
